@@ -73,3 +73,4 @@ button,input,select,textarea{border-radius:12px}
 #view[data-tab=Champions] .grid{grid-template-columns:minmax(0,1fr)}
 .title{border:0;background:radial-gradient(120% 70% at 50% 25%,#262a3a,var(--card))}
 .belt{margin:4px 0 20px;filter:drop-shadow(0 16px 20px #0009)}
+img.av{background:none;object-fit:contain}.person .av{width:60px;height:60px}.hero img.av{width:220px;height:220px;border:0}
