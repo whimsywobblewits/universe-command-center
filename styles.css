@@ -41,6 +41,7 @@ fieldset{border:1px solid var(--line);max-height:10rem;overflow:auto}
 #toast.on{opacity:1}
 @media(min-width:2800px){html{font-size:30px}header,nav,main{max-width:2520px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.brands{display:flex;flex-wrap:wrap;gap:.4rem}
-.card[data-brand=PWJ]{border-top-color:#A855F7}
-.card[data-brand=Raw]{border-top-color:#EF4444}
+.brands{display:flex;gap:.5rem}
+.brands a{padding:.4rem 1.4rem;border:1px solid var(--line);border-radius:6px;color:var(--text);text-decoration:none;font:800 1.4rem 'Barlow Condensed',Impact,sans-serif}
+.brands a[aria-current=page]{background:var(--accent);border-color:var(--accent);color:#09090B}
+.belt{display:block;width:100%;aspect-ratio:2/1;object-fit:contain;background:#0c0c1c;border-radius:6px;margin-bottom:.6rem}
