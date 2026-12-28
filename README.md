@@ -5,7 +5,7 @@ Static booking hub for WWE 2K26 Universe Mode. No build step. Fan project, not a
 Open `index.html`, or run `python3 -m http.server` and visit http://localhost:8000.
 
 ## Deploy (GitHub CLI)
-From the folder holding these four files:
+From the folder holding these files:
 
     git init -b main
     git add index.html styles.css app.js README.md
@@ -14,7 +14,7 @@ From the folder holding these four files:
     gh repo create universe-command-center --public --source=. --push
     gh api -X POST "repos/{owner}/{repo}/pages" -f "source[branch]=main" -f "source[path]=/"
 
-Without the CLI: create a repo on github.com, upload the files, then Settings > Pages > Deploy from a branch > main / root.
+Without the CLI: create a repo on github.com, upload all the files, then Settings > Pages > Deploy from a branch > main / root.
 
 Your site: https://YOUR-USERNAME.github.io/universe-command-center/
 

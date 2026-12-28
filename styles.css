@@ -41,3 +41,6 @@ fieldset{border:1px solid var(--line);max-height:10rem;overflow:auto}
 #toast.on{opacity:1}
 @media(min-width:2800px){html{font-size:30px}header,nav,main{max-width:2520px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.brands{display:flex;flex-wrap:wrap;gap:.4rem}
+.card[data-brand=PWJ]{border-top-color:#A855F7}
+.card[data-brand=Raw]{border-top-color:#EF4444}
