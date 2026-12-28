@@ -108,10 +108,10 @@ function toReigns(){
  S.reigns=S.reigns||[];
  for(const [t,who] of Object.entries(S.titles))if(who.length&&!openReign(t))S.reigns.push(reign(t,who,day(0)));
 }
-const migrate=()=>{addPWJ();updatePWJ();twoBrands();toTitles();toReigns();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();toTitles();toReigns();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 migrate();
 let tab='Dashboard',month=day(0).slice(0,7),card='',q='',B=location.hash==='#raw'?'Raw':'PWJ';
-const R=()=>S.roster.filter(w=>w.brand===B),E=()=>S.events.filter(e=>e.brand===B),V=()=>S.rivals.filter(r=>r.brand===B);
+const R=()=>S.roster.filter(w=>w.brand===B&&!w.left),E=()=>S.events.filter(e=>e.brand===B),V=()=>S.rivals.filter(r=>r.brand===B);
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2000)}
 function save(msg){try{localStorage.setItem(KEY,JSON.stringify(S));if(msg)toast(msg)}catch{toast('Storage is full or blocked. Export a backup.')}render()}
@@ -123,8 +123,9 @@ const champNames=r=>r.who.map((i,n)=>byId(i)?.name||r.names[n]||'Deleted').join(
 const stat=(v,l)=>`<span class="stat"><b>${v}</b>${l}</span>`;
 function titleStats(t){
  const all=S.reigns.filter(r=>r.t===t);if(!all.length)return '';
- const by={};for(const r of all){const k=[...r.who].sort().join(),x=by[k]=by[k]||{name:champNames(r),times:0,days:0};x.times++;x.days+=daysHeld(r)}
- return `<h4>Title statistics</h4>${Object.values(by).sort((a,b)=>b.days-a.days).map(x=>`<div class="line"><span>${esc(x.name)}</span>${stat(x.days,'days held')}${stat(x.times,'times earned')}</div>`).join('')}<details><summary>Reign history</summary>${[...all].reverse().map(r=>`<div class="line"><span>${esc(champNames(r))}<small>${esc(r.from)} to ${esc(r.to||'now')}, ${daysHeld(r)} days</small></span>${btn('delReign','Delete',r.id)}</div>`).join('')}</details>`;
+ const by={};for(const r of all){const k=[...r.who].sort().join(),x=by[k]=by[k]||{name:champNames(r),times:0,days:0,def:0};x.times++;x.def+=r.def||0;x.days+=daysHeld(r)}
+ const top=longest(all);
+ return `<h4>Longest reign</h4>${line(esc(champNames(top)),stat(daysHeld(top),'days'),stat(top.def||0,'defences'))}<h4>Title statistics</h4>${Object.values(by).sort((a,b)=>b.days-a.days).map(x=>`<div class="line"><span>${esc(x.name)}</span>${stat(x.days,'days held')}${stat(x.times,'times earned')}${stat(x.def,'defences')}</div>`).join('')}<details><summary>Reign history</summary>${[...all].reverse().map(r=>`<div class="line"><span>${esc(champNames(r))}<small>${esc(r.from)} to ${esc(r.to||'now')}, ${daysHeld(r)} days, ${r.def||0} defences</small></span>${btn('delReign','Delete',r.id)}</div>`).join('')}</details>`;
 }
 const titleList=()=>[...TITLES[B],...Object.keys(S.titles).filter(t=>!BRANDS.some(b=>TITLES[b].includes(t))&&holders(t).length)];
 const names=ids=>ids.map(i=>byId(i)?.name).filter(Boolean).join(' vs ')||'TBD';
@@ -132,11 +133,22 @@ const btn=(a,label,id='',cls='')=>`<button class="${cls}" data-a="${a}" data-id=
 const next=()=>E().filter(e=>e.type==='PLE'&&e.date>=day(0)).sort((a,b)=>a.date.localeCompare(b.date))[0];
 const av=w=>{if(Object.hasOwn(PICS,w.photo))return `<img class="av" src="${PICS[w.photo]}" alt="">`;const i=esc(w.name.split(' ').map(x=>x[0]).slice(0,2).join(''));return /^(https:\/\/|[\w-]+\.(jpe?g|png|webp)$)/i.test(w.photo)?`<img class="av" src="${esc(w.photo)}" alt="" onerror="this.outerHTML='<span class=av>${i.replace(/[\\'&#;0-9]/g,'')}</span>'">`:`<span class="av">${i}</span>`};
 
-const person=(w,extra='')=>`<button class="person" data-a="profile" data-id="${esc(w.id)}">${av(w)}<span><b>${esc(w.name)}</b><small>${esc([w.ring,w.align].filter(Boolean).join(', '))}</small></span>${extra}</button>`;
+const person=(w,extra='')=>`<button class="person" data-a="profile" data-id="${esc(w.id)}">${av(w)}<span><b>${esc(w.name)}</b><small>${esc([w.ring,w.align,...groupsOf(w).map(g=>g.name),w.left?'Alumni':''].filter(Boolean).join(', '))}</small></span>${extra}</button>`;
 const vs=m=>`<div class="vs">${(m.who.map(i=>byId(i)?.name).filter(Boolean)).map(n=>`<b>${esc(n)}</b>`).join('<i>vs</i>')||'<b>TBD</b>'}</div>`;
 let wid='';
+const groupsOf=w=>S.groups.filter(g=>g.who.includes(w.id));
+const defs=list=>list.reduce((n,r)=>n+(r.def||0),0);
+const longest=list=>[...list].sort((a,b)=>daysHeld(b)-daysHeld(a))[0];
+const line=(label,...s)=>`<div class="line"><span>${label}</span>${s.join('')}</div>`;
+let gid='';
 const eventCard=e=>`<div class="card"><h3>${esc(e.name)}</h3><p class="mute">${esc(e.date)}, ${esc(e.type)}, ${esc(e.arena)}</p>${e.m.map(m=>`<p><small>${esc(m.type)}</small></p>${vs(m)}`).join('')}${btn('plan','Plan card',e.id)} ${btn('event','Edit',e.id)} ${btn('delEvent','Delete',e.id)}</div>`;
 
+function records(){
+ const all=S.reigns.filter(r=>titleList().includes(r.t));if(!all.length)return '<h3>Title records</h3><p class="empty">No reigns yet.</p>';
+ const tot={};for(const r of all)r.who.forEach(i=>{const w=byId(i);if(!w)return;const x=tot[i]=tot[i]||{n:w.name,d:0,f:0};x.d+=daysHeld(r);x.f+=r.def||0});
+ const top=(k,l)=>Object.values(tot).sort((a,b)=>b[k]-a[k]).slice(0,5).map(x=>line(esc(x.n),stat(x[k],l))).join('');
+ return `<div class="card"><h3>Longest reigns</h3>${[...all].sort((a,b)=>daysHeld(b)-daysHeld(a)).slice(0,5).map(r=>line(`${esc(champNames(r))}<small>${esc(r.t)}${r.to?'':', current'}</small>`,stat(daysHeld(r),'days'))).join('')}</div><div class="card"><h3>Most days as champion</h3>${top('d','days')}</div><div class="card"><h3>Most title defences</h3>${top('f','defences')}</div>`;
+}
 const views={
  Dashboard(){const n=next(),champs=titleList().filter(t=>holders(t).length),days=n?Math.round((Date.parse(n.date)-Date.parse(day(0)))/864e5):'–';
   const up=E().filter(e=>e.date>=day(0)).sort((a,b)=>a.date.localeCompare(b.date))[0];
@@ -152,14 +164,26 @@ const views={
   const mine=S.reigns.filter(r=>r.who.includes(w.id)),titles=[...new Set(mine.map(r=>r.t))];
   const matches=S.events.flatMap(e=>e.m.filter(m=>m.win.length&&m.who.includes(w.id)).map(m=>({e,m}))).sort((a,b)=>b.e.date.localeCompare(a.e.date));
   return `<button data-a="tab" data-id="Roster">Back to roster</button><div class="hero">${av(w)}<h2>${esc(w.name)}</h2><p class="mute">${esc([w.ring,w.brand,w.align].filter(Boolean).join(', '))}</p><p class="gold">${held(w).map(esc).join('<br>')}</p></div>
-  <div class="stats">${stat(esc(w.ovr||'–'),'overall')}${stat(w.w+'-'+w.l,'wins-losses')}${stat(mine.length,'titles won')}${stat(mine.reduce((n,r)=>n+daysHeld(r),0),'days as champion')}</div>
-  <div class="card"><h3>Character description</h3><p class="pre">${esc(w.desc)||'No description yet. Tap Edit to write one.'}</p>${w.finisher?`<p>Finisher: <b>${esc(w.finisher)}</b></p>`:''}${w.notes?`<p class="mute pre">${esc(w.notes)}</p>`:''}${btn('wrestler','Edit',w.id,'primary')} ${btn('delWrestler','Delete',w.id)}</div>
+  <div class="stats">${stat(esc(w.ovr||'–'),'overall')}${stat(w.w+'-'+w.l,'wins-losses')}${stat(mine.length,'titles won')}${stat(mine.reduce((n,r)=>n+daysHeld(r),0),'days as champion')}${stat(defs(mine),'title defences')}${stat(mine.length?daysHeld(longest(mine)):0,'longest reign, days')}</div>
+  ${w.left?`<div class="card"><h3>Alumni</h3><p>Left on ${esc(w.left.date)}</p><p class="pre">${esc(w.left.reason)}</p>${btn('resign','Re-sign',w.id,'primary')}</div>`:''}
+  <div class="card"><h3>Affiliations</h3>${groupsOf(w).map(g=>btn('group',esc(g.type+': '+g.name),g.id,'wide')).join('')||'<p class="empty">No tag team or faction.</p>'}</div>
+  <div class="card"><h3>Character description</h3><p class="pre">${esc(w.desc)||'No description yet. Tap Edit to write one.'}</p>${w.finisher?`<p>Finisher: <b>${esc(w.finisher)}</b></p>`:''}${w.notes?`<p class="mute pre">${esc(w.notes)}</p>`:''}${btn('wrestler','Edit',w.id,'primary')} ${w.left?'':btn('release','Release',w.id)} ${btn('delWrestler','Delete',w.id)}</div>
   <div class="card"><h3>Titles won</h3>${titles.map(t=>{const a=mine.filter(r=>r.t===t);return `<div class="line"><span>${esc(t)}</span>${stat(a.reduce((n,r)=>n+daysHeld(r),0),'days held')}${stat(a.length,'times earned')}</div>`}).join('')||'<p class="empty">No titles yet.</p>'}</div>
   <div class="card"><h3>Title history</h3>${[...mine].reverse().map(r=>`<p>${esc(r.t)}<small>${esc(r.from)} to ${esc(r.to||'now')}, ${daysHeld(r)} days</small></p>`).join('')||'<p class="empty">No reigns yet.</p>'}</div>
   <div class="card"><h3>Match history</h3>${matches.map(({e,m})=>`<p>${m.win.includes(w.id)?'Win':'Loss'}: ${esc(names(m.who))}<small>${esc(e.name)}, ${esc(e.date)}</small></p>`).join('')||'<p class="empty">No recorded matches.</p>'}</div>`},
- Rankings(){const pct=w=>w.w/(w.w+w.l||1);return `<h2>${B} rankings</h2><p class="mute">By win rate, then wins, then overall.</p><div class="list">${R().sort((a,b)=>pct(b)-pct(a)||b.w-a.w||b.ovr-a.ovr).map((w,i)=>`<div class="rank"><b>${i+1}</b>${person(w,stat(w.w+'-'+w.l,'W-L'))}</div>`).join('')||'<p class="empty">Add wrestlers to build rankings.</p>'}</div>`},
- More(){return `<h2>More</h2><div class="list">${[['Rivalries','Rivalries'],['Booking','Match card booking'],['Assistant','Booking assistant'],['Settings','Settings and backup']].map(([k,l])=>btn('tab',l,k,'wide')).join('')}</div>`},
- Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${titleList().map(t=>{const c=holders(t);return `<div class="card title">${BELTS[t]?`<img class="belt" src="${BELTS[t]}" alt="">`:''}<h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">Held for ${daysHeld(openReign(t))} days</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''}</p>${titleStats(t)}</div>`}).join('')}</div>`},
+ Rankings(){const pct=w=>w.w/(w.w+w.l||1);return `<h2>${B} rankings</h2><p class="mute">By win rate, then wins, then overall.</p><div class="list">${R().sort((a,b)=>pct(b)-pct(a)||b.w-a.w||b.ovr-a.ovr).map((w,i)=>`<div class="rank"><b>${i+1}</b>${person(w,stat(w.w+'-'+w.l,'W-L'))}</div>`).join('')||'<p class="empty">Add wrestlers to build rankings.</p>'}</div>${records()}`},
+ Groups(){return `<div class="bar"><h2>Factions and tag teams</h2>${btn('editGroup','Add faction or team','','primary')}</div>${['Tag Team','Faction'].map(type=>`<h3>${type}s</h3><div class="list">${S.groups.filter(g=>g.brand===B&&g.type===type).map(g=>btn('group',esc(g.name),g.id,'wide')).join('')||'<p class="empty">None yet.</p>'}</div>`).join('')}`},
+ Group(){const g=S.groups.find(x=>x.id===gid);if(!g)return views.Groups();
+  let won=0,lost=0;for(const e of S.events)for(const m of e.m){if(!m.win.length)continue;const n=a=>g.who.filter(i=>a.includes(i)).length;if(n(m.win)>1)won++;else if(!n(m.win)&&n(m.who)>1)lost++}
+  const mine=S.reigns.filter(r=>g.who.filter(i=>r.who.includes(i)).length>=(g.type==='Faction'?1:2));
+  return `<button data-a="tab" data-id="Groups">Back to factions and teams</button><div class="hero">${av({name:g.name,photo:g.logo||''})}<h2>${esc(g.name)}</h2><p class="mute">${g.type}</p></div>
+  <div class="stats">${stat(won+'-'+lost,'wins-losses together')}${stat(mine.length,'title reigns')}</div>
+  <div class="card"><p class="pre">${esc(g.desc)||'No description yet.'}</p>${btn('editGroup','Edit',g.id,'primary')} ${btn('delGroup','Disband',g.id)}</div>
+  <h3>Members</h3><div class="list">${g.who.map(byId).filter(Boolean).map(w=>person(w,w.id===g.leader?'<b class="gold">Leader</b>':'')).join('')}</div>
+  <div class="card"><h3>Titles held and history</h3>${[...mine].reverse().map(r=>line(`${esc(r.t)}<small>${esc(champNames(r))}, ${esc(r.from)} to ${esc(r.to||'now')}</small>`,stat(daysHeld(r),'days'),stat(r.def||0,'defences'))).join('')||'<p class="empty">No titles yet.</p>'}</div>`},
+ Alumni(){return `<h2>${B} alumni</h2><div class="list">${S.roster.filter(w=>w.brand===B&&w.left).map(w=>person(w,stat(esc(w.left.date),'left'))).join('')||'<p class="empty">No alumni. Release a wrestler from their character page.</p>'}</div>`},
+ More(){return `<h2>More</h2><div class="list">${[['Groups','Factions and tag teams'],['Alumni','Alumni'],['Rivalries','Rivalries'],['Booking','Match card booking'],['Assistant','Booking assistant'],['Settings','Settings and backup']].map(([k,l])=>btn('tab',l,k,'wide')).join('')}</div>`},
+ Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${titleList().map(t=>{const c=holders(t);return `<div class="card title">${BELTS[t]?`<img class="belt" src="${BELTS[t]}" alt="">`:''}<h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">Held for ${daysHeld(openReign(t))} days, ${openReign(t).def||0} defences</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''}</p>${titleStats(t)}</div>`}).join('')}</div>`},
  Events(){const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1).getDay(),len=new Date(y,m,0).getDate();
   let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<b>${d}</b>`).join('')+'<span></span>'.repeat(first);
   for(let d=1;d<=len;d++){const date=month+'-'+String(d).padStart(2,'0');cells+=`<div>${d}${E().filter(e=>e.date===date).map(e=>btn('event',esc(e.name),e.id,e.type==='PLE'?'primary':'')).join('')}</div>`}
@@ -174,15 +198,15 @@ const views={
 function render(){
  document.documentElement.style.setProperty('--accent',B==='Raw'?'#EF4444':'#A855F7');
  for(const x of BRANDS){const a=$('#go-'+x.toLowerCase());x===B?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
- const at=tab==='Profile'?'Roster':['Rivalries','Booking','Assistant','Settings'].includes(tab)?'More':tab;
+ const at=tab==='Profile'?'Roster':['Rivalries','Booking','Assistant','Settings','Groups','Group','Alumni'].includes(tab)?'More':tab;
  $('#nav').innerHTML=[['Dashboard','Home'],['Events','Shows'],['Roster','Roster'],['Champions','Titles'],['Rankings','Rankings'],['More','More']].map(([t,l])=>`<button data-a="tab" data-id="${t}" ${t===at?'aria-current="page"':''}>${l}</button>`).join('');$('#view').innerHTML=views[tab]();const c=$('#chat');if(c)c.scrollTop=c.scrollHeight}
 
 // Fields: [key, label, type or options]
 function form(title,fields,data,done){
  const d=$('#dlg');
  d.innerHTML=`<form><h2>${title}</h2>${fields.map(([k,l,t='text'])=>{const v=data[k]??'';
-  if(t==='people')return `<p>${l}</p><div class="people">${S.roster.filter(w=>w.brand===B||(v||[]).includes(w.id)).map(w=>`<label><input type="checkbox" name="${k}" value="${esc(w.id)}" ${(v||[]).includes(w.id)?'checked':''}> ${esc(w.name)}</label>`).join('')}</div>`;
-  if(Array.isArray(t))return `<label>${l}<select name="${k}">${(v&&!t.includes(v)?[...t,v]:t).map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o)||'Not set'}</option>`).join('')}</select></label>`;
+  if(t==='people')return `<p>${l}</p><div class="people">${S.roster.filter(w=>(w.brand===B&&!w.left)||(v||[]).includes(w.id)).map(w=>`<label><input type="checkbox" name="${k}" value="${esc(w.id)}" ${(v||[]).includes(w.id)?'checked':''}> ${esc(w.name)}</label>`).join('')}</div>`;
+  if(Array.isArray(t))return `<label>${l}<select name="${k}">${(v&&!t.some(o=>[].concat(o)[0]===v)?[...t,v]:t).map(o=>{const [val,lab=val]=[].concat(o);return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)||'Not set'}</option>`}).join('')}</select></label>`;
   if(t==='area')return `<label>${l}<textarea name="${k}" rows="3">${esc(v)}</textarea></label>`;
   return `<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" ${/^(name|date|start)$/.test(k)?'required':''} ${t==='number'?'min="0" max="999"':''}></label>`}).join('')}<div class="bar actions"><button type="button" data-a="close">Cancel</button><button class="primary">Save</button></div></form>`;
  d.querySelector('form').onsubmit=ev=>{ev.preventDefault();const f=new FormData(ev.target),o={};for(const [k,,t] of fields)o[k]=t==='people'?f.getAll(k):t==='number'?+f.get(k):f.get(k).trim();if(done(o)!==false){d.close();save('Saved')}};
@@ -205,8 +229,17 @@ const acts={
  result:id=>{const m=current().m.find(x=>x.id===id),people=m.who.filter(byId);if(!people.length)return toast('Add participants first');
   form('Record winner',[['win','Winners (tick every member of a winning team)','people']],{},o=>{const win=o.win.filter(i=>people.includes(i));if(!win.length||win.length===people.length){toast('Pick winners from this match only, leaving at least one loser');return false}
    m.win=win;people.forEach(i=>byId(i)[win.includes(i)?'w':'l']++);
-   if(m.title){const d=current().date;setTitle(m.title,win,d&&d<day(0)?d:day(0))}})},
- delWrestler:id=>{if(!confirm('Delete this?'))return;for(const t in S.titles)if(S.titles[t].includes(id))setTitle(t,[]);S.roster=S.roster.filter(x=>x.id!==id);save('Deleted')},delEvent:id=>remove('events',id),delRival:id=>remove('rivals',id),
+   if(m.title){const d=current().date;const date=d&&d<day(0)?d:day(0),cur=openReign(m.title);
+     if(cur&&date>=cur.from&&win.length===cur.who.length&&win.every(i=>cur.who.includes(i)))cur.def=(cur.def||0)+1;
+     else setTitle(m.title,win,date)}})},
+ delWrestler:id=>{if(!confirm('Delete this?'))return;for(const t in S.titles)if(S.titles[t].includes(id))setTitle(t,[]);S.roster=S.roster.filter(x=>x.id!==id);S.groups.forEach(g=>g.who=g.who.filter(i=>i!==id));save('Deleted')},release:id=>form('Release wrestler',[['date','Date','date'],['reason','Reason for leaving','area']],{date:day(0)},o=>{byId(id).left=o}),
+ resign:id=>{delete byId(id).left;save('Re-signed')},
+ group:id=>{gid=id;tab='Group';render();scrollTo(0,0)},
+ editGroup:id=>{const g=S.groups.find(x=>x.id===id);form('Faction or tag team',[['name','Name'],['type','Type',['Tag Team','Faction']],['who','Members (two or more)','people'],['leader','Leader',['',...S.roster.filter(w=>w.brand===B&&(!w.left||g?.who.includes(w.id))).map(w=>[w.id,w.name])]],['desc','Description','area'],['logo','Logo (https link or image file name)']],g||{type:'Tag Team'},o=>{
+  if(o.who.length<2){toast('Pick at least two members');return false}
+  if(o.leader&&!o.who.includes(o.leader)){toast('The leader must be a member');return false}
+  S.groups.forEach(x=>{if(x.id!==id&&x.type===o.type)x.who=x.who.filter(i=>!o.who.includes(i))});upsert(S.groups,id,o,{brand:B})})},
+ delGroup:id=>{tab='Groups';remove('groups',id)},delEvent:id=>remove('events',id),delRival:id=>remove('rivals',id),
  delMatch:id=>{if(confirm('Remove from card? Recorded results stay on wrestler records.')){const e=current();e.m=e.m.filter(m=>m.id!==id);save('Removed')}},
  up:i=>move(+i,+i-1),down:i=>move(+i,+i+1),
  plan:id=>{card=id;tab='Booking';render()},
@@ -261,5 +294,5 @@ let from;
 document.addEventListener('dragstart',e=>{const c=e.target.closest?.('[data-i]');if(c){from=+c.dataset.i;e.dataTransfer.setData('text/plain',from)}});
 document.addEventListener('dragover',e=>{if(e.target.closest?.('[data-i]'))e.preventDefault()});
 document.addEventListener('drop',e=>{const c=e.target.closest?.('[data-i]');if(c&&from!=null){e.preventDefault();move(from,+c.dataset.i);from=null}});
-addEventListener('hashchange',()=>{B=location.hash==='#raw'?'Raw':'PWJ';card='';q='';if(tab==='Profile')tab='Roster';$('#dlg').close();render()});
+addEventListener('hashchange',()=>{B=location.hash==='#raw'?'Raw':'PWJ';card='';q='';if(tab==='Profile')tab='Roster';if(tab==='Group')tab='Groups';$('#dlg').close();render()});
 render();
