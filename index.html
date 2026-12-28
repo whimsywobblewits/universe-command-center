@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Universe Mode Command Center</title>
+<meta name="description" content="Booking hub for WWE 2K26 Universe Mode">
+<meta property="og:title" content="Universe Mode Command Center">
+<meta property="og:description" content="Roster, calendar, rivalries and match cards in one place">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2309090B'/><path d='M16 4l3 8 9 1-7 6 2 9-7-5-7 5 2-9-7-6 9-1z' fill='%23F59E0B'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Universe Command Center</h1>
+  <label>Brand accent <select id="accent"><option value="#F59E0B">Gold</option><option value="#EF4444">Raw</option><option value="#3B82F6">SmackDown</option><option value="#A855F7">NXT / Custom</option></select></label>
+</header>
+<nav id="nav" aria-label="Sections"></nav>
+<main id="view"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
