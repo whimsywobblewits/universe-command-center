@@ -8,7 +8,7 @@ Open `index.html`, or run `python3 -m http.server` and visit http://localhost:80
 From the folder holding these files:
 
     git init -b main
-    git add index.html styles.css app.js README.md
+    git add index.html styles.css app.js icon.png README.md
     git commit -m "Universe Command Center"
     gh auth login
     gh repo create universe-command-center --public --source=. --push
