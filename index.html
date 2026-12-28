@@ -2,14 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090c">
 <title>Universe Mode Command Center</title>
 <meta name="description" content="Booking hub for WWE 2K26 Universe Mode">
 <meta property="og:title" content="Universe Mode Command Center">
 <meta property="og:description" content="Roster, calendar, rivalries and match cards in one place">
 <meta property="og:type" content="website">
-<link rel="icon" type="image/png" href="icon.png">
-<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Universe HQ">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -20,7 +22,7 @@
   <div class="brands"><a id="go-pwj" href="#pwj">PWJ</a><a id="go-raw" href="#raw">Raw</a></div>
 </header>
 <nav id="nav" aria-label="Sections"></nav>
-<main id="view"></main>
+<main id="view"><p class="empty">Loading your universe…</p></main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 <script src="app.js"></script>
