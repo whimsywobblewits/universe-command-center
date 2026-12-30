@@ -164,6 +164,9 @@ const btn=(a,label,id='',cls='')=>`<button class="${cls}" data-a="${a}" data-id=
 const next=()=>E().filter(e=>e.type==='PLE'&&e.date>=day(0)).sort((a,b)=>a.date.localeCompare(b.date))[0];
 const av=w=>`<span class="av" aria-hidden="true">${esc(w.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</span>`;
 const short=t=>t.replace(/^(PWJ|WWE) | Championship$/g,'');
+// Belt pictures for the built-in titles; titles you add yourself keep the text plate.
+const BELTS={'World Heavyweight':'world','Intercontinental':'intercontinental','United States':'united-states','National':'national','Tag Team':'tag-team'};
+const belt=t=>TITLES[B].includes(t)?`<img class="belt" src="belt-${B.toLowerCase()}-${BELTS[short(t)]}.webp" alt="${esc(t)} belt">`:`<p class="plate">${esc(short(t))}</p>`;
 const since=t=>{const r=openReign(t);return r&&r.from?daysHeld(r)+' days':'reign length unknown'};
 
 const person=(w,extra='')=>{const t=held(w);return `<button class="person${t.length?' champ':''}" data-a="profile" data-id="${esc(w.id)}">${av(w)}<span><b>${esc(w.name)}</b><small>${esc([w.ring,w.align,...groupsOf(w).map(g=>g.name),w.left?'Alumni':''].filter(Boolean).join(', '))}</small><span class="pills">${t.map(x=>`<span class="pill gold">${esc(short(x))} champion, ${since(x)}</span>`).join('')||`<span class="pill">${groupsOf(w).some(g=>g.type==='Tag Team')?'Tag division':'Singles division'}</span>`}</span></span>${extra}</button>`};
@@ -188,7 +191,7 @@ const views={
   const k=(v,t)=>`<div class="card"><div class="big">${v}</div>${t}</div>`;
   return `<div class="bar">${btn('wrestler','Add wrestler','','primary')}${btn('event','Add event')}${btn('rival','Add rivalry')}</div>
   <div class="grid">${k(R().length,'Wrestlers on roster')}${k(champs.length,'Current champions')}${k(V().filter(r=>r.status==='Active').length,'Active rivalries')}${k(days,n?'Days to '+esc(n.name):'No PLE scheduled')}</div>
-  <h2>Champions</h2>${(champs.length?`<div class="grid">${champs.map(t=>`<div class="card champ"><p class="plate">${esc(short(t))}</p><h3>${esc(holders(t).map(w=>w.name).join(' & '))}</h3><p class="gold">${since(t)}</p></div>`).join('')}</div>`:'')||'<p>All titles vacant.</p>'}
+  <h2>Champions</h2>${(champs.length?`<div class="grid">${champs.map(t=>`<div class="card champ">${belt(t)}<h3>${esc(holders(t).map(w=>w.name).join(' & '))}</h3><p class="gold">${since(t)}</p></div>`).join('')}</div>`:'')||'<p>All titles vacant.</p>'}
   <h2>Next show</h2>${up?eventCard(up):'<p>Add an event to see it here.</p>'}`},
  Roster(){const list=R().filter(w=>(w.name+w.ring).toLowerCase().includes(q.toLowerCase()));
   return `<div class="bar"><input id="q" placeholder="Search ${B} wrestlers" aria-label="Search" value="${esc(q)}">${btn('wrestler','Add wrestler','','primary')}</div>
@@ -216,7 +219,7 @@ const views={
   <div class="card"><h3>Titles held and history</h3>${[...mine].reverse().map(r=>line(`${esc(r.t)}<small>${esc(champNames(r))}, ${span(r)}</small>`,stat(daysHeld(r),'days'),stat(r.def||0,'defences'),btn('editReign','Edit',r.id))).join('')||'<p class="empty">No titles yet.</p>'}</div>`},
  Alumni(){return `<h2>${B} alumni</h2><div class="list">${S.roster.filter(w=>w.brand===B&&w.left).map(w=>person(w,stat(esc(w.left.date),'left'))).join('')||'<p class="empty">No alumni. Release a wrestler from their character page.</p>'}</div>`},
  More(){return `<h2>More</h2><div class="list">${[['Groups','Factions and tag teams'],['Alumni','Alumni'],['Rivalries','Rivalries'],['Booking','Match card booking'],['Assistant','Booking assistant'],['Settings','Settings and backup']].map(([k,l])=>btn('tab',l,k,'wide')).join('')}</div>`},
- Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${titleList().map(t=>{const c=holders(t);return `<div class="card ${c.length?'champ':''}"><p class="plate">${esc(short(t))}</p><h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">${openReign(t).from?`Held for ${daysHeld(openReign(t))} days`:'Date won unknown'}, ${openReign(t).def||0} defences</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''} ${btn('pastReign','Add past reign',t)}</p>${titleStats(t)}</div>`}).join('')}</div>`},
+ Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${titleList().map(t=>{const c=holders(t);return `<div class="card ${c.length?'champ':''}">${belt(t)}<h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">${openReign(t).from?`Held for ${daysHeld(openReign(t))} days`:'Date won unknown'}, ${openReign(t).def||0} defences</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''} ${btn('pastReign','Add past reign',t)}</p>${titleStats(t)}</div>`}).join('')}</div>`},
  Events(){const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1).getDay(),len=new Date(y,m,0).getDate();
   let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<b>${d}</b>`).join('')+'<span></span>'.repeat(first);
   for(let d=1;d<=len;d++){const date=month+'-'+String(d).padStart(2,'0');cells+=`<div>${d}${E().filter(e=>e.date===date).map(e=>btn('event',esc(e.name),e.id,e.type==='PLE'?'primary':'')).join('')}</div>`}
