@@ -95,8 +95,8 @@ function toTitles(){
 }
 const openReign=t=>S.reigns.find(r=>r.t===t&&!r.to);
 const reign=(t,who,from)=>({id:uid(),t,who,names:who.map(i=>byId(i)?.name),from,to:null});
-const span=r=>r.from?`${esc(r.from)} to ${esc(r.to||'now')}, ${daysHeld(r)} days`:`start date unknown, ${r.to?'ended '+esc(r.to):'current'}`;
-const daysHeld=r=>!r.from?0:Math.max(0,Math.round((Date.parse(r.to||day(0))-Date.parse(r.from))/864e5));
+const span=r=>r.from?`${esc(r.from)} to ${esc(r.to||'now')}, ${daysHeld(r)} days`:`start date unknown, ${r.to?'ended '+esc(r.to):'current'}${r.days!=null?', '+r.days+' days':''}`;
+const daysHeld=r=>r.days!=null?r.days:!r.from?0:Math.max(0,Math.round((Date.parse(r.to||day(0))-Date.parse(r.from))/864e5));
 // Every change of champion goes through here so the history stays right. An empty list vacates.
 function setTitle(t,who,date=day(0)){
  const cur=openReign(t);
@@ -127,7 +127,7 @@ function titleStats(t){
  const all=S.reigns.filter(r=>r.t===t);if(!all.length)return '';
  const by={};for(const r of all){const k=[...r.who].sort().join(),x=by[k]=by[k]||{name:champNames(r),times:0,days:0,def:0};x.times++;x.def+=r.def||0;x.days+=daysHeld(r)}
  const top=longest(all);
- return `<h4>Longest reign</h4>${line(esc(champNames(top)),stat(daysHeld(top),'days'),stat(top.def||0,'defences'))}<h4>Title statistics</h4>${Object.values(by).sort((a,b)=>b.days-a.days).map(x=>`<div class="line"><span>${esc(x.name)}</span>${stat(x.days,'days held')}${stat(x.times,'times earned')}${stat(x.def,'defences')}</div>`).join('')}<details><summary>Reign history</summary>${[...all].reverse().map(r=>`<div class="line"><span>${esc(champNames(r))}<small>${span(r)}, ${r.def||0} defences</small></span>${btn('delReign','Delete',r.id)}</div>`).join('')}</details>`;
+ return `<h4>Longest reign</h4>${line(esc(champNames(top)),stat(daysHeld(top),'days'),stat(top.def||0,'defences'))}<h4>Title statistics</h4>${Object.values(by).sort((a,b)=>b.days-a.days).map(x=>`<div class="line"><span>${esc(x.name)}</span>${stat(x.days,'days held')}${stat(x.times,'times earned')}${stat(x.def,'defences')}</div>`).join('')}<details><summary>Reign history</summary>${[...all].reverse().map(r=>`<div class="line"><span>${esc(champNames(r))}<small>${span(r)}, ${r.def||0} defences</small></span>${btn('editReign','Edit',r.id)} ${btn('delReign','Delete',r.id)}</div>`).join('')}</details>`;
 }
 const titleList=()=>[...TITLES[B],...Object.keys(S.titles).filter(t=>!BRANDS.some(b=>TITLES[b].includes(t))&&holders(t).length)];
 const names=ids=>ids.map(i=>byId(i)?.name).filter(Boolean).join(' vs ')||'TBD';
@@ -149,7 +149,7 @@ function records(){
  const all=S.reigns.filter(r=>titleList().includes(r.t));if(!all.length)return '<h3>Title records</h3><p class="empty">No reigns yet.</p>';
  const tot={};for(const r of all)r.who.forEach(i=>{const w=byId(i);if(!w)return;const x=tot[i]=tot[i]||{n:w.name,d:0,f:0};x.d+=daysHeld(r);x.f+=r.def||0});
  const top=(k,l)=>Object.values(tot).sort((a,b)=>b[k]-a[k]).slice(0,5).map(x=>line(esc(x.n),stat(x[k],l))).join('');
- return `<div class="card"><h3>Longest reigns</h3>${all.filter(r=>r.from).sort((a,b)=>daysHeld(b)-daysHeld(a)).slice(0,5).map(r=>line(`${esc(champNames(r))}<small>${esc(r.t)}${r.to?'':', current'}</small>`,stat(daysHeld(r),'days'))).join('')}</div><div class="card"><h3>Most days as champion</h3>${top('d','days')}</div><div class="card"><h3>Most title defences</h3>${top('f','defences')}</div>`;
+ return `<div class="card"><h3>Longest reigns</h3>${all.filter(r=>r.from||r.days!=null).sort((a,b)=>daysHeld(b)-daysHeld(a)).slice(0,5).map(r=>line(`${esc(champNames(r))}<small>${esc(r.t)}${r.to?'':', current'}</small>`,stat(daysHeld(r),'days'))).join('')}</div><div class="card"><h3>Most days as champion</h3>${top('d','days')}</div><div class="card"><h3>Most title defences</h3>${top('f','defences')}</div>`;
 }
 const views={
  Dashboard(){const n=next(),champs=titleList().filter(t=>holders(t).length),days=n?Math.round((Date.parse(n.date)-Date.parse(day(0)))/864e5):'–';
@@ -182,10 +182,10 @@ const views={
   <div class="stats">${stat(won+'-'+lost,'wins-losses together')}${stat(mine.length,'title reigns')}</div>
   <div class="card"><p class="pre">${esc(g.desc)||'No description yet.'}</p>${btn('editGroup','Edit',g.id,'primary')} ${btn('delGroup','Disband',g.id)}</div>
   <h3>Members</h3><div class="list">${g.who.map(byId).filter(Boolean).map(w=>person(w,w.id===g.leader?'<b class="gold">Leader</b>':'')).join('')}</div>
-  <div class="card"><h3>Titles held and history</h3>${[...mine].reverse().map(r=>line(`${esc(r.t)}<small>${esc(champNames(r))}, ${span(r)}</small>`,stat(daysHeld(r),'days'),stat(r.def||0,'defences'))).join('')||'<p class="empty">No titles yet.</p>'}</div>`},
+  <div class="card"><h3>Titles held and history</h3>${[...mine].reverse().map(r=>line(`${esc(r.t)}<small>${esc(champNames(r))}, ${span(r)}</small>`,stat(daysHeld(r),'days'),stat(r.def||0,'defences'),btn('editReign','Edit',r.id))).join('')||'<p class="empty">No titles yet.</p>'}</div>`},
  Alumni(){return `<h2>${B} alumni</h2><div class="list">${S.roster.filter(w=>w.brand===B&&w.left).map(w=>person(w,stat(esc(w.left.date),'left'))).join('')||'<p class="empty">No alumni. Release a wrestler from their character page.</p>'}</div>`},
  More(){return `<h2>More</h2><div class="list">${[['Groups','Factions and tag teams'],['Alumni','Alumni'],['Rivalries','Rivalries'],['Booking','Match card booking'],['Assistant','Booking assistant'],['Settings','Settings and backup']].map(([k,l])=>btn('tab',l,k,'wide')).join('')}</div>`},
- Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${titleList().map(t=>{const c=holders(t);return `<div class="card title">${BELTS[t]?`<img class="belt" src="${BELTS[t]}" alt="">`:''}<h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">${openReign(t).from?`Held for ${daysHeld(openReign(t))} days`:'Date won unknown'}, ${openReign(t).def||0} defences</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''}</p>${titleStats(t)}</div>`}).join('')}</div>`},
+ Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${titleList().map(t=>{const c=holders(t);return `<div class="card title">${BELTS[t]?`<img class="belt" src="${BELTS[t]}" alt="">`:''}<h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">${openReign(t).from?`Held for ${daysHeld(openReign(t))} days`:'Date won unknown'}, ${openReign(t).def||0} defences</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''} ${btn('pastReign','Add past reign',t)}</p>${titleStats(t)}</div>`}).join('')}</div>`},
  Events(){const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1).getDay(),len=new Date(y,m,0).getDate();
   let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<b>${d}</b>`).join('')+'<span></span>'.repeat(first);
   for(let d=1;d<=len;d++){const date=month+'-'+String(d).padStart(2,'0');cells+=`<div>${d}${E().filter(e=>e.date===date).map(e=>btn('event',esc(e.name),e.id,e.type==='PLE'?'primary':'')).join('')}</div>`}
@@ -350,7 +350,7 @@ Object.assign(acts,{
 const opts=()=>R().map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
 Object.assign(views,{
  Fame(){const tot={};for(const r of S.reigns.filter(r=>TITLES[B].includes(r.t)||r.who.some(i=>byId(i)?.brand===B)))for(const i of r.who){const w=byId(i);if(!w||w.brand!==B)continue;const x=tot[i]=tot[i]||{w,n:0,d:0};x.n++;x.d+=daysHeld(r)}
-  return `<h2>Champion hall of fame</h2><div class="fame">${Object.values(tot).sort((a,b)=>b.n-a.n||b.d-a.d).map(x=>`<div class="card">${av(x.w)}<h3>${esc(x.w.name)}</h3><p class="gold">${x.n} ${x.n===1?'reign':'reigns'}</p><small>${x.d} dated days</small></div>`).join('')||'<p class="empty">Crown a champion to open the hall.</p>'}</div>`},
+  return `<h2>Champion hall of fame</h2><div class="fame">${Object.values(tot).sort((a,b)=>b.n-a.n||b.d-a.d).map(x=>`<div class="card">${av(x.w)}<h3>${esc(x.w.name)}</h3><p class="gold">${x.n} ${x.n===1?'reign':'reigns'}</p><small>${x.d} days held</small></div>`).join('')||'<p class="empty">Crown a champion to open the hall.</p>'}</div>`},
  Recap(){const e=show(),done=e?e.m.filter(m=>m.win.length):[];
   return `<h2>Show recap</h2>${done.length?`<p class="tag">${esc(e.name+', '+e.date)}</p>${done.map(m=>{const won=m.win.map(i=>byId(i)?.name).join(' & '),lost=m.who.filter(i=>!m.win.includes(i)).map(i=>byId(i)?.name).join(' & ');return `<div class="card">${m.title?`<p class="tag">${esc(m.title)}</p>`:''}<h3>${esc(won)} def. ${esc(lost)}</h3><small>${esc(m.type)}</small></div>`}).join('')}`:'<p class="empty">Record a result and the recap appears here.</p>'}${btn('tab','Back to match card','Booking')}`},
  Story(){return `<h2>Storyline builder</h2><div class="card"><label>First wrestler<select id="sa">${opts()}</select></label><label>Second wrestler<select id="sb">${opts()}</select></label><label>Theme<select id="st">${['Betrayal','Title chase','Respect','Mystery'].map(t=>`<option>${t}</option>`).join('')}</select></label>${btn('build','Build 4-week story','','primary')}</div>${story&&story.who.every(i=>byId(i)?.brand===B)?`<div class="card"><h3>${esc(names(story.who))}</h3><p class="pre">${esc(story.text)}</p>${btn('saveStory','Save as rivalry','','primary')} ${btn('askAI','Expand in assistant')}</div>`:''}`}
@@ -364,3 +364,16 @@ render=function(){baseRender();
  const c=titleList().map(n=>[n,holders(n).map(w=>w.name).join(' & ')]).filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('  ◆  ');
  t.innerHTML=`<b>${B}</b><div><span>${esc(c||'All titles vacant')}</span></div>`};
 render();
+
+// Correct title statistics. Times earned is the number of reigns, so add or delete reigns to change it.
+Object.assign(acts,{
+ editReign:id=>{const r=S.reigns.find(x=>x.id===id);if(!r)return;const old=daysHeld(r);
+  form('Edit reign: '+esc(champNames(r)),[['days','Days held','number'],['def','Title defences','number']],{days:old,def:r.def||0},o=>{
+   r.def=Math.max(0,Math.floor(o.def));const n=Math.max(0,Math.floor(o.days));
+   if(n===old)return;
+   if(r.to)r.days=n;else{r.from=day(-n);delete r.days}})},
+ pastReign:t=>{if(!R().length)return toast('Add wrestlers first');
+  form('Add past reign: '+esc(t),[['who','Champion (tick both for a tag title)','people'],['days','Days held (0 if unknown)','number'],['def','Title defences','number']],{days:0,def:0},o=>{
+   if(!o.who.length){toast('Pick a champion');return false}
+   S.reigns.unshift({id:uid(),t,who:o.who,names:o.who.map(i=>byId(i)?.name),from:'',to:'earlier',days:Math.max(0,Math.floor(o.days)),def:Math.max(0,Math.floor(o.def))})})}
+});
