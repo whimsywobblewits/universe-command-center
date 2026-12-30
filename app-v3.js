@@ -260,20 +260,50 @@ const ARCS={
  'Title chase':(A,C)=>[`${C} beats ${A}, then uses the Post-Match Interview to make a title challenge (or discuss a #1 contender match).`,`${A}: Self-Promo before the next match.`,`${C}: Promo Interrupt on ${A} and challenge for the title.`,`Title match on the next PLE.`],
  Respect:(A,C)=>[`Singles match, ${A} vs ${C}.`,`Post-Match Interview: the loser interrupts and picks a staredown.`,`${A}: Call-Out promo on ${C}.`,`Rematch, then the loser interrupts the interview and shakes hands.`],
  Invasion:(A,C)=>[`${C} attacks ${A} backstage or during the entrance.`,`${A}: Open Challenge. ${C} accepts it.`,`Add a run-in or attack during ${A}’s match.`,`Ladder or Hell in a Cell match.`]};
+// Built-in booker: keeps your brief, changes only what you ask for, and never picks at random.
+const MATCHES=['Hell in a Cell','Steel Cage','Ladder','TLC','Last Man Standing','Tag Team','Triple Threat','Singles'];
+const brief=()=>{S.brief=S.brief||{};return S.brief[B]=S.brief[B]||{no:[]}};
+function found(t){
+ const has=x=>new RegExp('(^|[^a-z0-9])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').exec(t);
+ const L=R(),skip=['the','mr','old','man','dog','master','max','zero','spot','squash'],hits=[];
+ for(const w of L){const n=w.name.toLowerCase();let m=has(n);
+  if(!m)for(const part of n.split(/\s+/)){if(part.length>2&&!skip.includes(part)&&L.filter(x=>x.name.toLowerCase().split(/\s+/).includes(part)).length===1&&(m=has(part)))break}
+  if(m)hits.push({w,i:m.index})}
+ return hits.sort((x,y)=>x.i-y.i).map(x=>x.w);
+}
 function local(text){
- const t=text.toLowerCase(),L=R();if(L.length<2)return 'Add at least two wrestlers and I can start booking.';
- const a=L.find(w=>t.includes(w.name.toLowerCase()))||pick(L);
- const feud=V().find(r=>r.status!=='Concluded'&&r.who.includes(a.id));
- const foe=L.find(w=>w!==a&&t.includes(w.name.toLowerCase()))||byId(feud?.who.find(i=>i!==a.id))||pick(L.filter(w=>w!==a));
- const A=a.name,C=foe.name;
- if(/turn|heel|face/.test(t)){const to=a.align==='Heel'?'face':'heel';return `${to==='face'?'Face':'Heel'} turn for ${A}:\n1. Rivalry Actions, Promo, Self-Promo, and pick the ${to} turn.\n2. Follow up with a match against ${C}.\n${HOWTO}`}
- if(/promo/.test(t))return `Promo for ${A}:\n1. Call-Out on ${C}, choosing the match type${a.champ||held(foe).length?' or a title challenge':''}.\n2. ${C} answers with a Promo Interrupt on a later show.\n${HOWTO}`;
- const k=/betray|partner/.test(t)?'Betrayal':/title|champ/.test(t)?'Title chase':/respect/.test(t)?'Respect':pick(Object.keys(ARCS));
- return `${k}: ${A} vs ${C}\n${ARCS[k](A,C).map((x,i)=>`Week ${i+1}: ${x}`).join('\n')}\nStart the rivalry in game first. ${HOWTO}`;
+ const t=text.toLowerCase().replace(/’/g,"'"),x=brief();
+ if(/start over|reset|new (story|idea|plan)/.test(t)){S.brief[B]={no:[]};if(!found(t).length)return 'Cleared. Who is the next story about?'}
+ const k=brief(),names=found(t),before=JSON.stringify(k);
+ const key=w=>'\\b(?:'+[w.name.toLowerCase(),...w.name.toLowerCase().split(' ').filter(v=>v.length>2&&!['the','mr','old','man','dog'].includes(v))].join('|')+')';
+ const win=names.find(w=>new RegExp(key(w)+"[^,.]{0,25}?\\b(wins?|beats?|goes over|retains?)\\b").test(t));
+ const lose=names.find(w=>new RegExp(key(w)+"[^,.]{0,25}?\\b(loses?|should lose)\\b").test(t));
+ if(names.length>1){const [m,n]=names;if(!((m.id===k.a&&n.id===k.b)||(m.id===k.b&&n.id===k.a))){k.a=m.id;k.b=n.id;k.win=null}}
+ else if(names.length){const id=names[0].id;if(!byId(k.a)||byId(k.a).brand!==B)k.a=id;else if(id!==k.a&&!win&&!lose){if(/instead of|replace|about/.test(t)){k.a=id}else k.b=id}else if(id!==k.a&&!k.b)k.b=id}
+ if(win)k.win=win.id;
+ if(lose)k.win=lose.id===k.a?k.b:k.a;
+ if(/\bturn|\bheel\b|\bface\b/.test(t)){k.goal='Turn';const d=/heel/.test(t)?'heel':/face/.test(t)?'face':null;if(d)k.dir=d}
+ else if(/betray|partner/.test(t))k.goal='Betrayal';else if(/title|champion|belt/.test(t))k.goal='Title chase';else if(/respect/.test(t))k.goal='Respect';else if(/invasion|invade|ambush|attack|feud|rival/.test(t))k.goal=/(no|without|don't)[^,.]{0,12}attack/.test(t)?k.goal:'Invasion';
+ const wk=t.match(/(\d+)\s*[- ]?week/);if(wk)k.weeks=Math.min(8,Math.max(2,+wk[1]));
+ if(/longer|extend/.test(t))k.weeks=Math.min(8,(k.weeks||4)+1);if(/shorter|quicker/.test(t))k.weeks=Math.max(2,(k.weeks||4)-1);
+ const mt=MATCHES.find(m=>t.includes(m.toLowerCase()));if(mt)k.match=mt;
+ for(const [key,re] of [['attack',/attack|run-?in/],['promo',/promo|call-?out|interview/]]){const neg=new RegExp("(no|without|don't|remove|skip)[^,.]{0,15}("+re.source+")").test(t);if(neg&&!k.no.includes(key))k.no.push(key);else if(!neg&&/\b(add|allow|bring back|include)\b/.test(t)&&re.test(t))k.no=k.no.filter(n=>n!==key)}
+ const A=byId(k.a),C=byId(k.b);
+ if(!A)return "Who is this story about? Type a wrestler's name.";
+ if(!k.goal)return `Got it, ${A.name}${C?' and '+C.name:''}. What do you want to happen: heel turn, face turn, title chase, betrayal, respect or a feud?`;
+ if(k.goal==='Turn'&&!k.dir){if(A.align==='Heel')k.dir='face';else if(A.align==='Face')k.dir='heel';else return `Should ${A.name} turn heel or face?`}
+ if(!C)return `Who should ${A.name} face? Type a name.`;
+ if(before===JSON.stringify(k)&&!/plan|show|again|repeat/.test(t))return `I didn't catch a change there. You can tell me who wins, the match type, how many weeks, "no promos", "no attacks", a different opponent, or "start over".`;
+ let steps=k.goal==='Turn'?[`${A.name}: Self-Promo and pick the ${k.dir} turn.`,`Singles match, ${A.name} vs ${C.name}.`,k.dir==='heel'?`Post-match attack by ${A.name} on ${C.name}.`:`Post-Match Interview: ${C.name} interrupts and shakes hands.`,`${A.name} vs ${C.name} rematch.`]:ARCS[k.goal](A.name,C.name);
+ if(k.no.includes('attack'))steps=steps.filter(v=>!/attack|run-in/i.test(v));
+ if(k.no.includes('promo'))steps=steps.filter(v=>!/promo|interview|open challenge/i.test(v)||/turn/.test(v));
+ const n=k.weeks||steps.length,finish=`${k.match||'Singles'} match, ${A.name} vs ${C.name}${k.goal==='Title chase'?' for the title':''}.${k.win&&byId(k.win)?' Winner: '+byId(k.win).name+'.':''}`;
+ const body=steps.slice(0,-1).slice(0,n-1);while(body.length<n-1)body.push(body.length%2?`Tag Team match with ${A.name} and ${C.name} on opposite sides.`:`Singles match for ${A.name} or ${C.name} against someone else, to build momentum.`);
+ return `Your plan: ${k.goal==='Turn'?A.name+' turns '+k.dir:k.goal}, ${A.name} vs ${C.name}, ${n} weeks.\n${[...body,finish].map((v,i)=>`Week ${i+1}: ${v}`).join('\n')}\n\nWhat should I change?${k.win?'':' Also, who wins the last match?'}\n${HOWTO}`;
 }
 async function live(key){
  const p=localStorage.getItem('ucc.p'),model=localStorage.getItem('ucc.model');
- const sys='You are a WWE 2K26 Universe Mode booking assistant. Only suggest things the player can do in game. Allowed story beats: matches; Rivalry Actions added before, during or after a match (attacks, run-ins); Self-Promo (including heel or face turn, division change, show switch); Call-Out or Promo Interrupt (pick match type or challenge for a title; champions can accept for the next PLE); Open Challenge (issue or accept); Post-Match Interview (winner: division change, number one contender talk or title challenge; loser interrupts: handshake, brawl or staredown). Do not invent scripted events, dialogue choices or cutscenes such as contract signings, evidence clips or custom swerves. Give numbered steps. Universe data: '+JSON.stringify({brand:B,roster:R().map(({photo,...w})=>w),events:E(),rivals:V(),champions:Object.fromEntries(titleList().map(t=>[t,holders(t).map(w=>w.name)]))});
+ const sys='You are a WWE 2K26 Universe Mode booking assistant. Only suggest things the player can do in game. Allowed story beats: matches; Rivalry Actions added before, during or after a match (attacks, run-ins); Self-Promo (including heel or face turn, division change, show switch); Call-Out or Promo Interrupt (pick match type or challenge for a title; champions can accept for the next PLE); Open Challenge (issue or accept); Post-Match Interview (winner: division change, number one contender talk or title challenge; loser interrupts: handshake, brawl or staredown). Do not invent scripted events, dialogue choices or cutscenes such as contract signings, evidence clips or custom swerves. Give numbered steps. Follow what the player says exactly: keep their chosen wrestlers, winners and match types from earlier messages, change only what they ask to change, never swap in random wrestlers, and if something important is unclear ask one short question first. Universe data: '+JSON.stringify({brand:B,roster:R().map(({photo,...w})=>w),events:E(),rivals:V(),champions:Object.fromEntries(titleList().map(t=>[t,holders(t).map(w=>w.name)]))});
  const msgs=S.chat.filter(c=>(c.b||'PWJ')===B).slice(-9).map(c=>({role:c.me?'user':'assistant',content:c.t}));while(msgs[0]?.role!=='user')msgs.shift();
  const [url,headers,body]={
   anthropic:['https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},{model,max_tokens:1000,system:sys,messages:msgs}],
@@ -379,3 +409,8 @@ Object.assign(acts,{
    if(!o.who.length){toast('Pick a champion');return false}
    S.reigns.unshift({id:uid(),t,who:o.who,names:o.who.map(i=>byId(i)?.name),from:'',to:'earlier',days:Math.max(0,Math.floor(o.days)),def:Math.max(0,Math.floor(o.def))})})}
 });
+
+acts.say=v=>{$('#ask input').value=v;$('#ask').requestSubmit()};
+const baseAssistant=views.Assistant;
+views.Assistant=()=>{const k=brief(),c=!k.goal?['Heel turn','Face turn','Title chase','Betrayal','Feud']:['Make it longer','Make it shorter','No promos','No attacks','Steel Cage finish','Start over'];
+ return baseAssistant()+`<div class="tiles">${c.map(v=>btn('say',v,v.replace(' finish',''))).join('')}</div>`};
