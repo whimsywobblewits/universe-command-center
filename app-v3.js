@@ -254,20 +254,26 @@ const acts={
 };
 function shift(n){const [y,m]=month.split('-').map(Number);month=new Date(y,m-1+n,1).toLocaleDateString('en-CA').slice(0,7);render()}
 
+const HOWTO='In game: Universe, tonight’s show, edit matches, pick the match, Rivalry Actions (turn on Free Mode for more choices).';
+const ARCS={
+ Betrayal:(A,C)=>[`Tag Team match with ${A} and ${C} as partners.`,`Add a post-match attack: ${A} attacks ${C}.`,`${C}: Call-Out promo on ${A} and choose the match type.`,`Steel Cage match, ${A} vs ${C}.`],
+ 'Title chase':(A,C)=>[`${C} beats ${A}, then uses the Post-Match Interview to make a title challenge (or discuss a #1 contender match).`,`${A}: Self-Promo before the next match.`,`${C}: Promo Interrupt on ${A} and challenge for the title.`,`Title match on the next PLE.`],
+ Respect:(A,C)=>[`Singles match, ${A} vs ${C}.`,`Post-Match Interview: the loser interrupts and picks a staredown.`,`${A}: Call-Out promo on ${C}.`,`Rematch, then the loser interrupts the interview and shakes hands.`],
+ Invasion:(A,C)=>[`${C} attacks ${A} backstage or during the entrance.`,`${A}: Open Challenge. ${C} accepts it.`,`Add a run-in or attack during ${A}’s match.`,`Ladder or Hell in a Cell match.`]};
 function local(text){
  const t=text.toLowerCase(),L=R();if(L.length<2)return 'Add at least two wrestlers and I can start booking.';
- const a=L.find(w=>t.includes(w.name.toLowerCase())||t.split(/\W+/).includes(w.name.toLowerCase().split(' ')[0]))||pick(L);
+ const a=L.find(w=>t.includes(w.name.toLowerCase()))||pick(L);
  const feud=V().find(r=>r.status!=='Concluded'&&r.who.includes(a.id));
- const foe=byId(feud?.who.find(i=>i!==a.id))||pick(L.filter(w=>w!==a));
- const A=a.name,B=foe.name,show=next()?.name||'your next PLE',belt=held(a)[0]||held(foe)[0];
- if(/turn|heel|face/.test(t))return a.align==='Heel'?`Face turn for ${A}: ${B} gets jumped by numbers, ${A} walks out with a chair, pauses, then clears the ring of the attackers. No promo until next week.`:`Heel turn for ${A}: team them with a trusted partner, let the partner take the winning pin, then have ${A} attack during the celebration. Pay it off at ${show}.`;
- if(/promo/.test(t))return `${A} opens the show (${a.align}):\n"${B}, everyone here has an opinion about you. At ${show}, I get to prove mine."\n${B} interrupts before the last word, and it ends on a tease of the ${a.finisher||'finisher'}, not the hit.`;
- if(/rival|feud|escalat/.test(t))return `${A} vs ${B}, three beats:\n1. ${B} costs ${A} a match.\n2. Contract signing ends with a table.\n3. ${pick(['Steel Cage','Ladder match','Hell in a Cell','Last Man Standing'])} at ${show}${belt?' for the '+belt:''}.`;
- return `Book ${A} vs ${B} at ${show}${belt?' with the '+belt+' on the line':''}.\nSwerve: ${pick(['the referee goes down and a returning star interferes','the loser’s tag partner turns on them','a cash-in attempt is teased and abandoned','the match ends in a double count-out and gets restarted with no rules'])}.`;
+ const foe=L.find(w=>w!==a&&t.includes(w.name.toLowerCase()))||byId(feud?.who.find(i=>i!==a.id))||pick(L.filter(w=>w!==a));
+ const A=a.name,C=foe.name;
+ if(/turn|heel|face/.test(t)){const to=a.align==='Heel'?'face':'heel';return `${to==='face'?'Face':'Heel'} turn for ${A}:\n1. Rivalry Actions, Promo, Self-Promo, and pick the ${to} turn.\n2. Follow up with a match against ${C}.\n${HOWTO}`}
+ if(/promo/.test(t))return `Promo for ${A}:\n1. Call-Out on ${C}, choosing the match type${a.champ||held(foe).length?' or a title challenge':''}.\n2. ${C} answers with a Promo Interrupt on a later show.\n${HOWTO}`;
+ const k=/betray|partner/.test(t)?'Betrayal':/title|champ/.test(t)?'Title chase':/respect/.test(t)?'Respect':pick(Object.keys(ARCS));
+ return `${k}: ${A} vs ${C}\n${ARCS[k](A,C).map((x,i)=>`Week ${i+1}: ${x}`).join('\n')}\nStart the rivalry in game first. ${HOWTO}`;
 }
 async function live(key){
  const p=localStorage.getItem('ucc.p'),model=localStorage.getItem('ucc.model');
- const sys='You are a WWE 2K26 Universe Mode booking assistant. Universe data: '+JSON.stringify({brand:B,roster:R().map(({photo,...w})=>w),events:E(),rivals:V(),champions:Object.fromEntries(titleList().map(t=>[t,holders(t).map(w=>w.name)]))});
+ const sys='You are a WWE 2K26 Universe Mode booking assistant. Only suggest things the player can do in game. Allowed story beats: matches; Rivalry Actions added before, during or after a match (attacks, run-ins); Self-Promo (including heel or face turn, division change, show switch); Call-Out or Promo Interrupt (pick match type or challenge for a title; champions can accept for the next PLE); Open Challenge (issue or accept); Post-Match Interview (winner: division change, number one contender talk or title challenge; loser interrupts: handshake, brawl or staredown). Do not invent scripted events, dialogue choices or cutscenes such as contract signings, evidence clips or custom swerves. Give numbered steps. Universe data: '+JSON.stringify({brand:B,roster:R().map(({photo,...w})=>w),events:E(),rivals:V(),champions:Object.fromEntries(titleList().map(t=>[t,holders(t).map(w=>w.name)]))});
  const msgs=S.chat.filter(c=>(c.b||'PWJ')===B).slice(-9).map(c=>({role:c.me?'user':'assistant',content:c.t}));while(msgs[0]?.role!=='user')msgs.shift();
  const [url,headers,body]={
   anthropic:['https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},{model,max_tokens:1000,system:sys,messages:msgs}],
@@ -338,11 +344,7 @@ Object.assign(acts,{
   screen(rolled.who,'Random match: '+rolled.type,btn('roll','Reroll')+btn('keep','Add to '+esc(e.name),'','primary'))},
  keep:()=>{const e=show();e.m.push({id:uid(),...rolled,title:'',notes:'',win:[]});card=e.id;$('#dlg').close();tab='Booking';save('Match added')},
  build:()=>{const a=byId($('#sa').value),b=byId($('#sb').value),t=$('#st').value;if(!a||!b||a===b)return toast('Pick two different wrestlers');
-  const A=a.name,C=b.name,beats={
-   Betrayal:[`${A} and ${C} win together as partners.`,`${C} takes the fall and blames ${A}.`,`${A} attacks ${C} after a celebration.`,`Settle it in a Steel Cage.`],
-   'Title chase':[`${C} scores a surprise win over ${A}.`,`${A} refuses a title shot, so ${C} costs them a match.`,`Contract signing ends with a table.`,`Championship match with no disqualification.`],
-   Respect:[`${A} and ${C} go to a time-limit draw.`,`Both refuse the handshake.`,`${A} saves ${C} from an ambush.`,`Best two out of three falls, then the handshake.`],
-   Mystery:[`${A} is attacked off camera.`,`${C} is found holding the evidence but denies it.`,`A clip appears to clear ${C}, then cuts out.`,`Last Man Standing, with the real attacker revealed.`]}[t];
+  const beats=ARCS[t](a.name,b.name);
   story={who:[a.id,b.id],text:beats.map((x,i)=>`Week ${i+1}: ${x}`).join('\n'),t};render()},
  saveStory:()=>{S.rivals.push({id:uid(),brand:B,who:story.who,level:'Medium',status:'Active',start:day(0),story:story.t+' storyline',moments:story.text,blowoff:''});save('Saved to rivalries')},
  askAI:()=>{const text=`Expand this ${story.t} storyline for ${names(story.who)} with promos and a swerve:\n${story.text}`;tab='Assistant';render();$('#ask input').value=text.replace(/\n/g,' ')}
@@ -353,7 +355,7 @@ Object.assign(views,{
   return `<h2>Champion hall of fame</h2><div class="fame">${Object.values(tot).sort((a,b)=>b.n-a.n||b.d-a.d).map(x=>`<div class="card">${av(x.w)}<h3>${esc(x.w.name)}</h3><p class="gold">${x.n} ${x.n===1?'reign':'reigns'}</p><small>${x.d} days held</small></div>`).join('')||'<p class="empty">Crown a champion to open the hall.</p>'}</div>`},
  Recap(){const e=show(),done=e?e.m.filter(m=>m.win.length):[];
   return `<h2>Show recap</h2>${done.length?`<p class="tag">${esc(e.name+', '+e.date)}</p>${done.map(m=>{const won=m.win.map(i=>byId(i)?.name).join(' & '),lost=m.who.filter(i=>!m.win.includes(i)).map(i=>byId(i)?.name).join(' & ');return `<div class="card">${m.title?`<p class="tag">${esc(m.title)}</p>`:''}<h3>${esc(won)} def. ${esc(lost)}</h3><small>${esc(m.type)}</small></div>`}).join('')}`:'<p class="empty">Record a result and the recap appears here.</p>'}${btn('tab','Back to match card','Booking')}`},
- Story(){return `<h2>Storyline builder</h2><div class="card"><label>First wrestler<select id="sa">${opts()}</select></label><label>Second wrestler<select id="sb">${opts()}</select></label><label>Theme<select id="st">${['Betrayal','Title chase','Respect','Mystery'].map(t=>`<option>${t}</option>`).join('')}</select></label>${btn('build','Build 4-week story','','primary')}</div>${story&&story.who.every(i=>byId(i)?.brand===B)?`<div class="card"><h3>${esc(names(story.who))}</h3><p class="pre">${esc(story.text)}</p>${btn('saveStory','Save as rivalry','','primary')} ${btn('askAI','Expand in assistant')}</div>`:''}`}
+ Story(){return `<h2>Storyline builder</h2><div class="card"><label>First wrestler<select id="sa">${opts()}</select></label><label>Second wrestler<select id="sb">${opts()}</select></label><label>Theme<select id="st">${Object.keys(ARCS).map(t=>`<option>${t}</option>`).join('')}</select></label>${btn('build','Build 4-week story','','primary')}</div>${story&&story.who.every(i=>byId(i)?.brand===B)?`<div class="card"><h3>${esc(names(story.who))}</h3><p class="pre">${esc(story.text)}</p>${btn('saveStory','Save as rivalry','','primary')} ${btn('askAI','Expand in assistant')}</div>`:''}`}
 });
 const baseBooking=views.Booking,baseHome=views.Dashboard;
 views.Booking=()=>`<div class="tiles">${btn('roll','Random match')}${btn('tab','Show recap','Recap')}${undo?btn('undo','Undo last result'):''}</div>`+baseBooking();
