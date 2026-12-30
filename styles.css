@@ -74,3 +74,57 @@ button,input,select,textarea{border-radius:12px}
 .title{border:0;background:radial-gradient(120% 70% at 50% 25%,#262a3a,var(--card))}
 .belt{margin:4px 0 20px;filter:drop-shadow(0 16px 20px #0009)}
 img.av{background:none;object-fit:contain}.person .av{width:60px;height:60px}.hero img.av{width:220px;height:220px;border:0}
+
+/* Brand themes */
+nav button i{display:block;font-style:normal;font-size:1.15rem;line-height:1.2}
+.brands a[aria-current=page],.primary{color:var(--on)}
+.card,.person{box-shadow:0 8px 24px #0006}
+.card,.person,button{transition:transform .15s,border-color .15s}
+button:active,.person:active{transform:scale(.97)}
+#view{animation:rise .3s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+
+/* PWJ: sumi ink, vermilion, washi, wave pattern, rising sun */
+:root[data-brand=PWJ]{--bg:#0d0b12;--card:#17141d;--raise:#231e2b;--text:#f7f1e3;--mute:#b4a9a0;--line:#f7f1e322;--accent:#e8392f;--gold:#e8c468;--on:#fff8ea;--head:'Shippori Mincho B1',serif}
+[data-brand=PWJ] body{background:radial-gradient(circle at 85% 90px,#e8392f55 0 90px,transparent 92px),radial-gradient(circle at 50% 100%,transparent 9px,#f7f1e30d 10px 11px,transparent 12px) 0 0/40px 20px,var(--bg)}
+[data-brand=PWJ] header{background:#0d0b12f2;border-bottom:3px double var(--accent)}
+[data-brand=PWJ] h1::before{content:"プロレス";display:block;color:var(--accent);font-size:.75rem;letter-spacing:.3em}
+[data-brand=PWJ] h2{border-left:6px solid var(--accent);padding-left:12px}
+[data-brand=PWJ] :is(.card,.person,button,input,select,textarea,dialog){border-radius:4px}
+[data-brand=PWJ] .card{border:1px solid var(--line);border-top:3px solid var(--accent)}
+[data-brand=PWJ] .brands a{border-radius:99px}
+
+/* Raw: black and gold */
+:root[data-brand=Raw]{--bg:#050505;--card:#111010;--raise:#1d1a14;--text:#fbf6e9;--mute:#b3aa93;--line:#d4af3738;--accent:#d4af37;--gold:#f0cf65;--on:#0a0803;--head:'Oswald',Impact,sans-serif}
+[data-brand=Raw] body{background:radial-gradient(90% 45% at 50% 0,#d4af3733,transparent),repeating-linear-gradient(135deg,#ffffff05 0 2px,transparent 2px 9px),var(--bg)}
+[data-brand=Raw] header{background:#050505f2;border-bottom:2px solid var(--accent)}
+[data-brand=Raw] :is(h1,h2,h3,nav button){text-transform:uppercase;letter-spacing:.04em}
+[data-brand=Raw] :is(h1,h2){color:var(--gold)}
+[data-brand=Raw] :is(.card,.person,button,input,select,textarea,dialog){border-radius:6px}
+[data-brand=Raw] .card{border:1px solid var(--line)}
+[data-brand=Raw] :is(.primary,.brands a[aria-current=page]){background:linear-gradient(160deg,#f7e08a,#c99b22 60%,#a77d12)}
+[data-brand=Raw] nav button[aria-current=page]{color:var(--gold)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* TV broadcast layer */
+#ticker{display:flex;border-bottom:1px solid var(--line);background:var(--card);font-weight:700;white-space:nowrap;overflow:hidden}
+#ticker b{background:var(--accent);color:var(--on);padding:6px 16px;font-family:var(--head);z-index:1}
+#ticker div{flex:1;overflow:hidden;padding:6px 0}#ticker span{display:inline-block;padding-left:100%;animation:crawl 30s linear infinite}
+@keyframes crawl{to{transform:translateX(-100%)}}
+h2,.tag{display:table;background:var(--accent);color:var(--on)!important;padding:6px 18px;border:0!important;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);font-weight:700}
+.tiles{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.tiles button{flex:1 1 140px;font-family:var(--head);font-weight:700;border-bottom:4px solid var(--accent)}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+.picks button{display:flex;flex-direction:column;align-items:center;padding:10px}.picks .av{width:90px;height:90px}
+.won{font-weight:700;color:var(--accent)}
+.versus{text-align:center}.versus .tag{margin:0 auto 12px}
+.fighters{display:flex;align-items:center;justify-content:center;gap:4px}
+.fighters figure{margin:0;flex:1;font:700 1.15rem var(--head)}.fighters .av{width:100%;height:42dvh;max-height:340px;object-fit:contain;margin:auto}
+.fighters strong{font:800 2.4rem var(--head);color:var(--accent);font-style:italic}
+.fame{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.fame .card{text-align:center;padding:12px;margin:0}.fame .av{width:100%;height:140px;object-fit:contain}
+
+/* PWJ is a bright Japanese broadcast, a deliberate contrast to Raw */
+:root[data-brand=PWJ]{--bg:#f6f0e2;--card:#fffdf7;--raise:#efe6d3;--text:#17131a;--mute:#625a55;--line:#17131a26;--accent:#c1121f;--gold:#8a5d00;--on:#fff;color-scheme:light}
+[data-brand=PWJ] body{background:radial-gradient(circle at 85% 130px,#c1121f22 0 90px,transparent 92px),radial-gradient(circle at 50% 100%,transparent 9px,#17131a0d 10px 11px,transparent 12px) 0 0/40px 20px,var(--bg)}
+[data-brand=PWJ] header{background:#fffdf7}
+[data-brand=PWJ] .title{background:radial-gradient(120% 70% at 50% 25%,#e9dfca,var(--card))}
+[data-brand=PWJ] .card,[data-brand=PWJ] .person{box-shadow:0 4px 14px #17131a1f}
+#toast{color:var(--bg)}
