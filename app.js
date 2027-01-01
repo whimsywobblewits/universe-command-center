@@ -182,6 +182,27 @@ function addTeams(){
  }
  S.teamsv=2;
 }
+// Takes PWJ wrestlers off Raw and merges double entries. Titles, teams and records follow the copy that stays.
+function clean(){
+ const low=n=>String(n).trim().toLowerCase(),pwj=new Set([...PWJ.map(x=>low(x[0])),'capain soto','mister matrix']);
+ for(const w of S.roster)if(w.brand==='Raw'&&pwj.has(low(w.name)))w.brand='PWJ';
+ const seen={},to={};
+ for(const w of [...S.roster].sort((a,b)=>(b.w+b.l)-(a.w+a.l)||(a.id<b.id?-1:1))){
+  const k=w.brand+'|'+low(w.name),main=seen[k];
+  if(!main){seen[k]=w;continue}
+  to[w.id]=main.id;main.w+=w.w;main.l+=w.l;
+  for(const f in w)if(!main[f])main[f]=w[f];
+ }
+ if(!Object.keys(to).length)return;
+ const map=a=>[...new Set((a||[]).map(i=>to[i]||i))];
+ S.roster=S.roster.filter(w=>!to[w.id]);
+ for(const t in S.titles)S.titles[t]=map(S.titles[t]);
+ for(const x of [...S.reigns,...S.rivals])x.who=map(x.who);
+ for(const g of S.groups){g.who=map(g.who);if(g.singles)g.singles=map(g.singles);g.leader=to[g.leader]||g.leader}
+ for(const e of S.events)for(const m of e.m){m.who=map(m.who);m.win=map(m.win)}
+ for(const b in S.div||{})S.div[b]=map(S.div[b]);
+ for(const b in S.mitb||{})S.mitb[b].who=to[S.mitb[b].who]||S.mitb[b].who;
+}
 // Raw title history as shown in game (days held), oldest first; the last entry is the champion.
 const RAWSTATS={
  'WWE World Heavyweight Championship':[[['Chapter 4 God'],197],[['Leonardo Lorenzo'],56]],
@@ -221,7 +242,7 @@ function addStats(brand,data,flag,key){
  }
  S[flag]=1;
 }
-const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();addFA();toTitles();toReigns();addStats('Raw',RAWSTATS,'rawStats','raw26');addStats('PWJ',PWJSTATS,'pwjStats','pwj26');addTeams();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();addFA();toTitles();toReigns();addStats('Raw',RAWSTATS,'rawStats','raw26');addStats('PWJ',PWJSTATS,'pwjStats','pwj26');addTeams();clean();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 migrate();
 S.v=SCHEMA;
 let last=JSON.stringify(S),pending=null,timer;
@@ -630,7 +651,7 @@ async function sync(){
   // Keep anything edited while the request was in flight.
   const final=tidy(merge(JSON.parse(mine),S,next));
   cfg.base=next;cfg.rev=rev;keep();
-  if(!same(final,S)){S=final;undo=null;save();toast('Universe updated')}
+  if(!same(final,S)){S=final;clean();undo=null;save();toast('Universe updated')}
   say('Synced at '+new Date().toLocaleTimeString());
  }catch(err){say('Not synced: '+err.message+'. Your changes are safe on this device.')}
  finally{syncing=false}
