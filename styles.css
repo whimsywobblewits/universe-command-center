@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap');
 /* 1. Base tokens */
 :root{--head:system-ui,sans-serif;--body:Manrope,system-ui,sans-serif;--foil:linear-gradient(135deg,#8a6414,#fbe9a0 30%,#c99a2e 55%,#fff3bd 75%,#9a7019);--on-foil:#211600;--r:6px;--tap:48px;--lift:0 6px 18px #0003}
 /* 2. One block per brand */
@@ -75,3 +76,19 @@ dialog::backdrop{background:#000c}dialog label{display:block;margin:10px 0}dialo
 @media(min-width:700px){dialog{margin:auto;border-radius:14px}.bar input,.bar select{flex:1 1 260px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .belt{display:block;width:100%;max-width:420px;height:auto;margin:0 auto 14px}
+
+/* Game menu theme */
+:root[data-brand]{color-scheme:dark;--bg:#07123f;--card:#1b2140;--raise:#2a3052;--text:#fff;--mute:#bcc3e0;--line:#ffffff1f;--gold:#ffd76a;--on:#fff;--head:Outfit,system-ui,sans-serif;--body:Outfit,system-ui,sans-serif;--r:4px;--accent:#d3121f}
+:root[data-brand=PWJ]{--accent:#a8101c}
+body{background:radial-gradient(90% 55% at 100% 100%,#b0102a99,transparent 70%),radial-gradient(110% 55% at 70% 0,#1e7ae0,transparent 70%),#07123f fixed;min-height:100dvh}
+h2,.tag{background:none;padding:0;color:#fff;font-weight:800}h2{font-size:1.9rem}
+header,nav{background:#0a1440f2}
+.brands a{min-width:62px;height:48px}.brands a[aria-current]{background:#fff}.brands img{width:44px;height:44px;object-fit:contain}
+.hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:28px}
+.tile{display:flex;flex-direction:column;justify-content:flex-end;min-height:104px;padding:0;overflow:hidden;text-align:left;border:0;background:linear-gradient(#3567a8,#8fc0ee)}
+.tile span{display:block;padding:10px 14px;background:#232948;font-weight:800}
+.tile:first-child{grid-column:1/-1;background:linear-gradient(#d3121f,#a80c18);border:2px solid #fff}
+.tile:first-child img{width:150px;height:150px;object-fit:contain;margin:12px auto}
+.tile:first-child span{background:#f3f1ee;color:#14151c}.tile:first-child small{color:#b00d18}
+.list .person:nth-child(odd){background:#222845}.list .person:nth-child(even){background:#3a4061}
+.list .person:active{background:#f3f1ee;color:#14151c}

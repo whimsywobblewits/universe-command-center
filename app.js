@@ -113,7 +113,15 @@ function toReigns(){
  S.reigns=S.reigns||[];
  for(const [t,who] of Object.entries(S.titles))if(who.length&&!openReign(t))S.reigns.push(reign(t,who,''));
 }
-const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();toTitles();toReigns();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const RAW=[['Abdallah',81],['Acidic Revenant',81],['Babblong',81],['Bait',75],['Belle',78],['Billy Bulphan',74],['Billy Buzzard',74],['Chapter 4 God',92],['Dave',74],['Demuncher',82],['Dominik Demir',79],['Dr Payton Crivitz',97],['Dylan the Cluck',89],['Frank',84],['Gleam',83],['Goldy Bones',79],['Grandad Nigel',80],['Jibanyan',85],['John Darkness',72],['John Testarossa',88],['Kabu',74],['Kensuke',74],['Kubfu',75],['Leonardo Lorenzo',86],['Liberal Leyton',79],['MC Kenzie',76],['Mr House',94],['Noir Monkey',81],['Numero Uno',81],['Paul Heyman',40],['Pip',78],['Professor Plague',85],['Raiden Vachon',88],['Robonyan',85],['Ronald Wobblewits',81],['Shadow',88],['Stufful',77],['Swelterrier',86],['Switch',74],['The Tiger',89],['The Pig',''],['Tommy Deluxo',96],['Whimsy Wobblewits',87],['Whisper',74],['Young Lion',81]];
+// Adds the Raw roster once. A wrestler already on Raw only gets the new rating.
+function addRaw(){
+ if(S.rawv===2)return;
+ for(const [name,ovr] of S.rawv===1?RAW.filter(r=>r[0]==='The Pig'):RAW){const w=S.roster.find(x=>x.brand==='Raw'&&x.name.toLowerCase()===name.toLowerCase());
+  if(w)w.ovr=ovr||w.ovr;else S.roster.push({id:uid(),name,ring:name==='Paul Heyman'?'Manager':'',ovr,brand:'Raw',align:'',finisher:'',champ:'',w:0,l:0,notes:'',photo:''})}
+ S.rawv=2;
+}
+const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();toTitles();toReigns();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 migrate();
 S.v=SCHEMA;
 let last=JSON.stringify(S),pending=null,timer;
@@ -189,7 +197,8 @@ const views={
  Dashboard(){const n=next(),champs=titleList().filter(t=>holders(t).length),days=n?Math.round((Date.parse(n.date)-Date.parse(day(0)))/864e5):'–';
   const up=E().filter(e=>e.date>=day(0)).sort((a,b)=>a.date.localeCompare(b.date))[0];
   const k=(v,t)=>`<div class="card"><div class="big">${v}</div>${t}</div>`;
-  return `<div class="bar">${btn('wrestler','Add wrestler','','primary')}${btn('event','Add event')}${btn('rival','Add rivalry')}</div>
+  const logo=`<img src="logo-${B.toLowerCase()}.png" alt="${B}">`,tile=(t,l,s='')=>`<button class="tile" data-a="tab" data-id="${t}">${s}<span>${l}</span></button>`;
+  return `<div class="hub">${tile('Events',`Next show<small>${up?esc(up.name+', '+up.date):'Nothing booked yet'}</small>`,logo)}${tile('Champions','Championships')}${tile('Roster','Superstars')}${tile('Groups','Tag teams')}${tile('Rivalries','Rivalries')}${tile('Booking','Match card')}${tile('Settings','Options')}</div><div class="bar">${btn('wrestler','Add wrestler','','primary')}${btn('event','Add event')}${btn('rival','Add rivalry')}</div>
   <div class="grid">${k(R().length,'Wrestlers on roster')}${k(champs.length,'Current champions')}${k(V().filter(r=>r.status==='Active').length,'Active rivalries')}${k(days,n?'Days to '+esc(n.name):'No PLE scheduled')}</div>
   <h2>Champions</h2>${(champs.length?`<div class="grid">${champs.map(t=>`<div class="card champ">${belt(t)}<h3>${esc(holders(t).map(w=>w.name).join(' & '))}</h3><p class="gold">${since(t)}</p></div>`).join('')}</div>`:'')||'<p>All titles vacant.</p>'}
   <h2>Next show</h2>${up?eventCard(up):'<p>Add an event to see it here.</p>'}`},
@@ -233,8 +242,8 @@ const views={
 };
 function render(){
  document.documentElement.dataset.brand=B;
- document.querySelector('meta[name=theme-color]').content=B==='Raw'?'#070707':'#f6f0e2';
- for(const x of BRANDS){const a=$('#go-'+x.toLowerCase());x===B?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+ document.querySelector('meta[name=theme-color]').content='#0b2168';
+ for(const x of BRANDS){const a=$('#go-'+x.toLowerCase());a.innerHTML=`<img src="logo-${x.toLowerCase()}.png" alt="${x}">`;x===B?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
  const at=['Profile','Rankings'].includes(tab)?'Roster':['Rivalries','Booking','Assistant','Settings','Groups','Group','Alumni'].includes(tab)?'More':tab;
  $('#nav').innerHTML=[['Dashboard','Home'],['Events','Shows'],['Roster','Roster'],['Champions','Titles']].map(([t,l])=>`<button data-a="tab" data-id="${t}" ${t===at?'aria-current="page"':''}>${B==='PWJ'?`<i lang="ja" aria-hidden="true">${{Dashboard:'本部',Events:'大会',Roster:'選手',Champions:'王座'}[t]}</i>`:''}${l}</button>`).join('');$('#view').innerHTML=(['Roster','Rankings'].includes(tab)?`<div class="seg">${['Roster','Rankings'].map(t=>`<button data-a="tab" data-id="${t}" ${t===tab?'aria-current="page"':''}>${t}</button>`).join('')}</div>`:'')+views[tab]();$('#view').dataset.tab=tab;const c=$('#chat');if(c)c.scrollTop=c.scrollHeight}
 
