@@ -92,3 +92,4 @@ header,nav{background:#0a1440f2}
 .tile:first-child span{background:#f3f1ee;color:#14151c}.tile:first-child small{color:#b00d18}
 .list .person:nth-child(odd){background:#222845}.list .person:nth-child(even){background:#3a4061}
 .list .person:active{background:#f3f1ee;color:#14151c}
+.tile:last-child:nth-child(even){grid-column:1/-1}

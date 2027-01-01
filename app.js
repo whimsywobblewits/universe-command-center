@@ -122,6 +122,22 @@ function addRaw(){
   if(w)w.ovr=ovr||w.ovr;else S.roster.push({id:uid(),name,ring:name==='Paul Heyman'?'Manager':'',ovr,brand:'Raw',align:'',finisher:'',champ:'',w:0,l:0,notes:'',photo:''})}
  S.rawv=2;
 }
+// Free agents have brand 'FA': they belong to no show until you sign them.
+const FA=[['Alien Knight',83],['Azure Iguana',79],['The Bed Monster',85],['Big E',79],['Bighead JD',76],['Dr Jayton Crivitz',86],['Escalater',100],['Meowcenary',79],['Mister Matrix',80],['Mr Bombastic',81],['Namahage',84],['Reuknight',83],['Son Liddles',75],['Swirlious',81],['Vermillion',78]];
+const brandName=b=>b==='FA'?'Free agent':b;
+// Adds them once. Fixed IDs stop live sync from making two copies of each.
+function addFA(){
+ if(S.fav)return;
+ for(const [name,ovr] of FA)if(!S.roster.some(w=>w.name.toLowerCase()===name.toLowerCase()))S.roster.push({id:'fa-'+name.toLowerCase().replace(/ /g,'-'),name,ring:'',ovr,brand:'FA',align:'',finisher:'',champ:'',w:0,l:0,notes:'',photo:''});
+ S.fav=1;
+}
+// A free agent can't keep belts, team spots or the briefcase.
+function unassign(id){
+ for(const t in S.titles)if(S.titles[t].includes(id))setTitle(t,[]);
+ S.groups.forEach(g=>{g.who=g.who.filter(i=>i!==id);if(g.leader===id)g.leader=''});
+ for(const b in S.div||{})S.div[b]=S.div[b].filter(i=>i!==id);
+ for(const b in S.mitb||{})if(S.mitb[b].who===id)delete S.mitb[b];
+}
 // Raw title history as shown in game (days held), oldest first; the last entry is the champion.
 const RAWSTATS={
  'WWE World Heavyweight Championship':[[['Chapter 4 God'],197],[['Leonardo Lorenzo'],56]],
@@ -161,7 +177,7 @@ function addStats(brand,data,flag,key){
  }
  S[flag]=1;
 }
-const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();toTitles();toReigns();addStats('Raw',RAWSTATS,'rawStats','raw26');addStats('PWJ',PWJSTATS,'pwjStats','pwj26');try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();addFA();toTitles();toReigns();addStats('Raw',RAWSTATS,'rawStats','raw26');addStats('PWJ',PWJSTATS,'pwjStats','pwj26');try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 migrate();
 S.v=SCHEMA;
 let last=JSON.stringify(S),pending=null,timer;
@@ -223,7 +239,7 @@ const BELTS={'World Heavyweight':'world','Intercontinental':'intercontinental','
 const belt=t=>TITLES[B].includes(t)?`<img class="belt" src="belt-${B.toLowerCase()}-${BELTS[short(t)]}.webp" alt="${esc(t)} belt">`:`<p class="plate">${esc(short(t))}</p>`;
 const since=t=>{const r=openReign(t);return r&&(r.from||r.days!=null)?daysHeld(r)+' days':'reign length unknown'};
 
-const person=(w,extra='')=>{const t=held(w);return `<button class="person${t.length?' champ':''}" data-a="profile" data-id="${esc(w.id)}">${av(w)}<span><b>${esc(w.name)}</b><small>${esc([w.ring,w.align,...groupsOf(w).map(g=>g.name),w.left?'Alumni':''].filter(Boolean).join(', '))}</small><span class="pills">${t.map(x=>`<span class="pill gold">${esc(short(x))} champion, ${since(x)}</span>`).join('')||`<span class="pill">${groupsOf(w).some(g=>g.type==='Tag Team')?'Tag division':'Singles division'}</span>`}</span></span>${extra}</button>`};
+const person=(w,extra='')=>{const t=held(w);return `<button class="person${t.length?' champ':''}" data-a="profile" data-id="${esc(w.id)}">${av(w)}<span><b>${esc(w.name)}</b><small>${esc([w.ring,w.align,...groupsOf(w).map(g=>g.name),w.left?'Alumni':''].filter(Boolean).join(', '))}</small><span class="pills">${t.map(x=>`<span class="pill gold">${esc(short(x))} champion, ${since(x)}</span>`).join('')||`<span class="pill">${groupsOf(w).some(g=>g.type==='Tag Team')?'Tag division':w.brand==='FA'?'Free agent':'Singles division'}</span>`}</span></span>${extra}</button>`};
 const vs=m=>`<div class="vs">${m.who.map(byId).filter(Boolean).map(w=>held(w).length?`<b class="gold">★ ${esc(w.name)}<small>${esc(held(w).map(short).join(', '))} champion</small></b>`:`<b>${esc(w.name)}</b>`).join('<i>vs</i>')||'<b>TBD</b>'}</div>`;
 let wid='';
 const groupsOf=w=>S.groups.filter(g=>g.who.includes(w.id));
@@ -244,7 +260,7 @@ const views={
   const up=E().filter(e=>e.date>=day(0)).sort((a,b)=>a.date.localeCompare(b.date))[0];
   const k=(v,t)=>`<div class="card"><div class="big">${v}</div>${t}</div>`;
   const logo=`<img src="logo-${B.toLowerCase()}.png" alt="${B}">`,tile=(t,l,s='')=>`<button class="tile" data-a="tab" data-id="${t}">${s}<span>${l}</span></button>`;
-  return `<div class="hub">${tile('Events',`Next show<small>${up?esc(up.name+', '+up.date):'Nothing booked yet'}</small>`,logo)}${tile('Champions','Championships')}${tile('Roster','Superstars')}${tile('Groups','Tag teams')}${tile('Rivalries','Rivalries')}${tile('Booking','Match card')}${tile('Settings','Options')}</div><div class="bar">${btn('wrestler','Add wrestler','','primary')}${btn('event','Add event')}${btn('rival','Add rivalry')}</div>
+  return `<div class="hub">${tile('Events',`Next show<small>${up?esc(up.name+', '+up.date):'Nothing booked yet'}</small>`,logo)}${tile('Champions','Championships')}${tile('Roster','Superstars')}${tile('Groups','Tag teams')}${tile('FreeAgents','Free agents')}${tile('Rivalries','Rivalries')}${tile('Booking','Match card')}${tile('Settings','Options')}</div><div class="bar">${btn('wrestler','Add wrestler','','primary')}${btn('event','Add event')}${btn('rival','Add rivalry')}</div>
   <div class="grid">${k(R().length,'Wrestlers on roster')}${k(champs.length,'Current champions')}${k(V().filter(r=>r.status==='Active').length,'Active rivalries')}${k(days,n?'Days to '+esc(n.name):'No PLE scheduled')}</div>
   <h2>Champions</h2>${(champs.length?`<div class="grid">${champs.map(t=>`<div class="card champ">${belt(t)}<h3>${esc(holders(t).map(w=>w.name).join(' & '))}</h3><p class="gold">${since(t)}</p></div>`).join('')}</div>`:'')||'<p>All titles vacant.</p>'}
   <h2>Next show</h2>${up?eventCard(up):'<p>Add an event to see it here.</p>'}`},
@@ -254,11 +270,12 @@ const views={
  Profile(){const w=byId(wid);if(!w)return views.Roster();
   const mine=S.reigns.filter(r=>r.who.includes(w.id)),titles=[...new Set(mine.map(r=>r.t))];
   const matches=S.events.flatMap(e=>e.m.filter(m=>m.win.length&&m.who.includes(w.id)).map(m=>({e,m}))).sort((a,b)=>b.e.date.localeCompare(a.e.date));
-  return `<button data-a="tab" data-id="Roster">Back to roster</button><div class="hero">${av(w)}<h2>${esc(w.name)}</h2><p class="mute">${esc([w.ring,w.brand,w.align].filter(Boolean).join(', '))}</p><p class="gold">${held(w).map(esc).join('<br>')}</p></div>
+  return `<button data-a="tab" data-id="${w.brand==='FA'?'FreeAgents':'Roster'}">Back to ${w.brand==='FA'?'free agents':'roster'}</button><div class="hero">${av(w)}<h2>${esc(w.name)}</h2><p class="mute">${esc([w.ring,brandName(w.brand),w.align].filter(Boolean).join(', '))}</p><p class="gold">${held(w).map(esc).join('<br>')}</p></div>
   <div class="stats">${stat(esc(w.ovr||'–'),'overall')}${stat(w.w+'-'+w.l,'wins-losses')}${stat(mine.length,'titles won')}${stat(mine.reduce((n,r)=>n+daysHeld(r),0),'days as champion')}${stat(defs(mine),'title defences')}${stat(mine.length?daysHeld(longest(mine)):0,'longest reign, days')}</div>
+  ${w.brand==='FA'?`<div class="card"><h3>Sign this free agent</h3><div class="bar">${BRANDS.map(b=>btn('sign','Sign to '+b,w.id+'|'+b,'primary')).join('')}</div></div>`:''}
   ${w.left?`<div class="card"><h3>Alumni</h3><p>Left on ${esc(w.left.date)}</p><p class="pre">${esc(w.left.reason)}</p>${btn('resign','Re-sign',w.id,'primary')}</div>`:''}
   <div class="card"><h3>Affiliations</h3>${groupsOf(w).map(g=>btn('group',esc(g.type+': '+g.name),g.id,'wide')).join('')||'<p class="empty">No tag team or faction.</p>'}</div>
-  <div class="card"><h3>Character description</h3><p class="pre">${esc(w.desc)||'No description yet. Tap Edit to write one.'}</p>${w.finisher?`<p>Finisher: <b>${esc(w.finisher)}</b></p>`:''}${w.notes?`<p class="mute pre">${esc(w.notes)}</p>`:''}${btn('wrestler','Edit',w.id,'primary')} ${w.left?'':btn('release','Release',w.id)} ${btn('delWrestler','Delete',w.id)}</div>
+  <div class="card"><h3>Character description</h3><p class="pre">${esc(w.desc)||'No description yet. Tap Edit to write one.'}</p>${w.finisher?`<p>Finisher: <b>${esc(w.finisher)}</b></p>`:''}${w.notes?`<p class="mute pre">${esc(w.notes)}</p>`:''}${btn('wrestler','Edit',w.id,'primary')} ${w.left||w.brand==='FA'?'':btn('release','Release',w.id)} ${btn('delWrestler','Delete',w.id)}</div>
   <div class="card"><h3>Titles won</h3>${titles.map(t=>{const a=mine.filter(r=>r.t===t);return `<div class="line"><span>${esc(t)}</span>${stat(a.reduce((n,r)=>n+daysHeld(r),0),'days held')}${stat(a.length,'times earned')}</div>`}).join('')||'<p class="empty">No titles yet.</p>'}</div>
   <div class="card"><h3>Title history</h3>${[...mine].reverse().map(r=>`<p>${esc(r.t)}<small>${span(r)}</small></p>`).join('')||'<p class="empty">No reigns yet.</p>'}</div>
   <div class="card"><h3>Match history</h3>${matches.map(({e,m})=>`<p>${m.win.includes(w.id)?'Win':'Loss'}: ${esc(names(m.who))}<small>${esc(e.name)}, ${esc(e.date)}</small></p>`).join('')||'<p class="empty">No recorded matches.</p>'}</div>`},
@@ -272,8 +289,10 @@ const views={
   <div class="card"><p class="pre">${esc(g.desc)||'No description yet.'}</p>${btn('editGroup','Edit',g.id,'primary')} ${btn('delGroup','Disband',g.id)}</div>
   <h3>Members</h3><div class="list">${g.who.map(byId).filter(Boolean).map(w=>person(w,w.id===g.leader?'<b class="gold">Leader</b>':'')).join('')}</div>
   <div class="card"><h3>Titles held and history</h3>${[...mine].reverse().map(r=>line(`${esc(r.t)}<small>${esc(champNames(r))}, ${span(r)}</small>`,stat(daysHeld(r),'days'),stat(r.def||0,'defences'),btn('editReign','Edit',r.id))).join('')||'<p class="empty">No titles yet.</p>'}</div>`},
+ FreeAgents(){const list=S.roster.filter(w=>w.brand==='FA'&&!w.left).sort((a,b)=>a.name.localeCompare(b.name));
+  return `<div class="bar"><h2>Free agents</h2>${btn('freeAgent','Add free agent','','primary')}</div><div class="list">${list.map(w=>person(w,stat(esc(w.ovr||'–'),'OVR'))).join('')||'<p class="empty">No free agents. Tap Add free agent.</p>'}</div>`},
  Alumni(){return `<h2>${B} alumni</h2><div class="list">${S.roster.filter(w=>w.brand===B&&w.left).map(w=>person(w,stat(esc(w.left.date),'left'))).join('')||'<p class="empty">No alumni. Release a wrestler from their character page.</p>'}</div>`},
- More(){return `<h2>More</h2><div class="list">${[['Groups','Factions and tag teams'],['Alumni','Alumni'],['Rivalries','Rivalries'],['Booking','Match card booking'],['Assistant','Booking assistant'],['Settings','Settings and backup']].map(([k,l])=>btn('tab',l,k,'wide')).join('')}</div>`},
+ More(){return `<h2>More</h2><div class="list">${[['FreeAgents','Free agents'],['Groups','Factions and tag teams'],['Alumni','Alumni'],['Rivalries','Rivalries'],['Booking','Match card booking'],['Assistant','Booking assistant'],['Settings','Settings and backup']].map(([k,l])=>btn('tab',l,k,'wide')).join('')}</div>`},
  Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${mitb()}${titleList().map(t=>{const c=holders(t);return `<div class="card ${c.length?'champ':''}">${belt(t)}<h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">${openReign(t).from?`Held for ${daysHeld(openReign(t))} days`:'Date won unknown'}, ${openReign(t).def||0} defences</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''} ${btn('pastReign','Add past reign',t)}</p>${division(t)}${titleStats(t)}</div>`}).join('')}</div>`},
  Events(){const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1).getDay(),len=new Date(y,m,0).getDate();
   let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<b>${d}</b>`).join('')+'<span></span>'.repeat(first);
@@ -290,7 +309,7 @@ function render(){
  document.documentElement.dataset.brand=B;
  document.querySelector('meta[name=theme-color]').content='#0b2168';
  for(const x of BRANDS){const a=$('#go-'+x.toLowerCase());a.innerHTML=`<img src="logo-${x.toLowerCase()}.png" alt="${x}">`;x===B?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
- const at=['Profile','Rankings'].includes(tab)?'Roster':['Rivalries','Booking','Assistant','Settings','Groups','Group','Alumni'].includes(tab)?'More':tab;
+ const at=['Profile','Rankings'].includes(tab)?'Roster':['Rivalries','Booking','Assistant','Settings','Groups','Group','Alumni','FreeAgents'].includes(tab)?'More':tab;
  $('#nav').innerHTML=[['Dashboard','Home'],['Events','Shows'],['Roster','Roster'],['Champions','Titles']].map(([t,l])=>`<button data-a="tab" data-id="${t}" ${t===at?'aria-current="page"':''}>${B==='PWJ'?`<i lang="ja" aria-hidden="true">${{Dashboard:'本部',Events:'大会',Roster:'選手',Champions:'王座'}[t]}</i>`:''}${l}</button>`).join('');$('#view').innerHTML=(['Roster','Rankings'].includes(tab)?`<div class="seg">${['Roster','Rankings'].map(t=>`<button data-a="tab" data-id="${t}" ${t===tab?'aria-current="page"':''}>${t}</button>`).join('')}</div>`:'')+views[tab]();$('#view').dataset.tab=tab;const c=$('#chat');if(c)c.scrollTop=c.scrollHeight}
 
 // Fields: [key, label, type or options]
@@ -320,7 +339,9 @@ const acts={
   const date=o.when==='Date unknown'?'':o.when==='Pick a date'?(o.won<day(0)?o.won:day(0)):same?cur.from:day(0);
   setTitle(o.title,o.who,date);const r=openReign(o.title);if(r)r.from=date})},
  delReign:id=>{if(!confirm('Delete this reign from the history?'))return;const r=S.reigns.find(x=>x.id===id);if(!r.to)delete S.titles[r.t];S.reigns=S.reigns.filter(x=>x!==r);save('Deleted')},
- wrestler:id=>form('Wrestler',[['name','Name'],['ring','Ring name or moniker'],['ovr','Overall rating','number'],['brand','Brand',BRANDS],['align','Alignment',['','Face','Heel','Tweener']],['finisher','Finisher'],['w','Wins','number'],['l','Losses','number'],['desc','Character description','area'],['notes','Notes','area']],byId(id)||{ovr:75,w:0,l:0,brand:B},o=>upsert(S.roster,id,o)),
+ freeAgent:()=>acts.wrestler('','FA'),
+ sign:v=>{const [id,b]=v.split('|');byId(id).brand=b;save('Signed to '+b)},
+ wrestler:(id,brand=B)=>form('Wrestler',[['name','Name'],['ring','Ring name or moniker'],['ovr','Overall rating','number'],['brand','Brand',[...BRANDS,['FA','Free agent']]],['align','Alignment',['','Face','Heel','Tweener']],['finisher','Finisher'],['w','Wins','number'],['l','Losses','number'],['desc','Character description','area'],['notes','Notes','area']],byId(id)||{ovr:75,w:0,l:0,brand},o=>{if(id&&o.brand==='FA')unassign(id);upsert(S.roster,id,o)}),
  event:id=>form('Event',[['name','Name'],['type','Type',['Weekly show','PLE']],['arena','Arena'],['date','Date','date']],S.events.find(e=>e.id===id)||{date:day(7)},o=>upsert(S.events,id,o,{m:[],brand:B})),
  rival:id=>form('Rivalry',[['who','Participants (two or more)','people'],['level','Intensity',['Low','Medium','High','Blood Feud']],['status','Status',['Active','Simmering','Concluded']],['start','Start date','date'],['story','Storyline','area'],['moments','Key moments (one per line)','area'],['blowoff','Blowoff match or PLE']],S.rivals.find(r=>r.id===id)||{start:day(0)},o=>{if(o.who.length<2){toast('Pick at least two wrestlers');return false}upsert(S.rivals,id,o,{brand:B})}),
  match:id=>form('Match or segment',[['type','Type',['Singles','Tag Team','Triple Threat','Fatal 4-Way','Hell in a Cell','Ladder','TLC','Steel Cage','WarGames','Royal Rumble','Promo / Segment']],['who','Participants','people'],['title','Title on the line',['',...titleList()]],['notes','Segment or promo notes','area']],current().m.find(m=>m.id===id)||{},o=>upsert(current().m,id,o,{win:[]})),
