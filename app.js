@@ -3,6 +3,7 @@ const KEY='ucc.v1',$=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Math.random().toString(36).slice(2,10);
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
+const byId=id=>S.roster.find(x=>x.id===id);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 
 function seed(){return {roster:[],events:[],rivals:[],chat:[]}}
@@ -121,7 +122,30 @@ function addRaw(){
   if(w)w.ovr=ovr||w.ovr;else S.roster.push({id:uid(),name,ring:name==='Paul Heyman'?'Manager':'',ovr,brand:'Raw',align:'',finisher:'',champ:'',w:0,l:0,notes:'',photo:''})}
  S.rawv=2;
 }
-const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();toTitles();toReigns();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+// Raw title history as shown in game (days held), oldest first; the last entry is the champion.
+const RAWSTATS={
+ 'WWE World Heavyweight Championship':[[['Chapter 4 God'],197],[['Leonardo Lorenzo'],56]],
+ 'WWE Intercontinental Championship':[[['Mr House'],76],[['Swelterrier'],147],[['The Tiger'],30]],
+ 'WWE United States Championship':[[['Shadow'],141],[['Professor Plague'],70],[['John Testarossa'],40],[['MC Kenzie'],2]],
+ 'WWE Tag Team Championship':[[['Belle','Pip'],76],[['Goldy Bones','MC Kenzie'],114],[['Raiden Vachon','Stufful'],63]]
+};
+// Runs once. Updates a reign you already entered instead of adding it twice.
+function addRawStats(){
+ if(S.rawStats)return;
+ for(const [t,list] of Object.entries(RAWSTATS)){
+  const found=list.map(([names,days])=>({days,who:names.map(n=>S.roster.find(w=>w.brand==='Raw'&&w.name.toLowerCase()===n.toLowerCase())?.id)}));
+  if(found.some(x=>x.who.includes(undefined)))continue;
+  const old=S.reigns.filter(r=>r.t===t),set=found.map(({who,days},i)=>{
+   const at=old.findIndex(r=>r.who.length===who.length&&who.every(id=>r.who.includes(id)));
+   const r=at<0?{id:'raw26-'+t+'-'+i,t,who,names:who.map(id=>S.roster.find(w=>w.id===id).name),from:'',def:0}:old.splice(at,1)[0];
+   r.days=days;r.to=i===found.length-1?null:r.to||'earlier';return r});
+  for(const r of old)r.to=r.to||'earlier';
+  S.reigns=[...S.reigns.filter(r=>r.t!==t),...old,...set];
+  S.titles[t]=found.at(-1).who;
+ }
+ S.rawStats=1;
+}
+const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();toTitles();toReigns();addRawStats();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 migrate();
 S.v=SCHEMA;
 let last=JSON.stringify(S),pending=null,timer;
@@ -154,17 +178,23 @@ function preview(d){
  el.innerHTML=`<h2>Check before replacing</h2>${['Wrestlers','Shows','Results','Rivalries','Factions and teams','Title reigns'].map((k,i)=>line(k,stat(now[i],'yours'),stat(inc[i],'file'))).join('')}<p><b>Wrestlers you would gain:</b> ${esc(only(d,S))}</p><p><b>Wrestlers you would lose:</b> ${esc(only(S,d))}</p>${changes.map(t=>`<p><b>${esc(t)}:</b> ${esc(champ(S,t))} becomes ${esc(champ(d,t))}</p>`).join('')}<div class="bar actions">${btn('close','Cancel')}${btn('applyImport','Replace my universe','','primary')}</div>`;
  if(!el.open)el.showModal();
 }
-const byId=id=>S.roster.find(x=>x.id===id);
 const holders=t=>(S.titles[t]||[]).map(byId).filter(w=>w&&w.brand===B);
 const held=w=>Object.keys(S.titles).filter(t=>S.titles[t].includes(w.id));
 // This brand's belts, plus any other title you've typed in that someone here holds.
 const champNames=r=>r.who.map((i,n)=>byId(i)?.name||r.names[n]||'Deleted').join(' & ');
 const stat=(v,l)=>`<span class="stat"><b>${v}</b>${l}</span>`;
+// Oldest first. The order you set is kept in S.order; the current champion is always last.
+function history(t){const o=S.order?.[t]||[],rank=r=>!r.to?2e9:o.includes(r.id)?o.indexOf(r.id):1e9;return S.reigns.filter(r=>r.t===t).sort((a,b)=>rank(a)-rank(b))}
+let openHist='';
+function division(t){const w=(S.div?.[t]||[]).map(byId).filter(w=>w&&w.brand===B&&!w.left);
+ return `<h4>Division</h4>${w.map(x=>person(x)).join('')||'<p class="empty">No one in this division yet</p>'}<p>${btn('editDiv','Edit division',t)}</p>`}
+function mitb(){const m=S.mitb?.[B],w=m&&byId(m.who),log=(S.cash||[]).filter(c=>c.brand===B);
+ return `<div class="card ${w?'champ':''}"><p class="plate">Money in the Bank</p><h3>${B} briefcase holder</h3>${w?person(w):'<p class="empty">No holder</p>'}<p>${btn('mitbSet',w?'Change holder':'Set winner','','primary')} ${w?btn('mitbCash','Cash in')+' '+btn('mitbClear','Remove'):''}</p>${log.length?`<h4>Cash-ins</h4>${[...log].reverse().map(c=>line(`${esc(c.name)}<small>${esc(c.t)}, ${c.won?'won':'lost'}</small>`)).join('')}`:''}</div>`}
 function titleStats(t){
- const all=S.reigns.filter(r=>r.t===t);if(!all.length)return '';
+ const all=history(t);if(!all.length)return '';
  const by={};for(const r of all){const k=[...r.who].sort().join(),x=by[k]=by[k]||{name:champNames(r),times:0,days:0,def:0};x.times++;x.def+=r.def||0;x.days+=daysHeld(r)}
  const top=longest(all);
- return `<h4>Longest reign</h4>${line(esc(champNames(top)),stat(daysHeld(top),'days'),stat(top.def||0,'defences'))}<h4>Title statistics</h4>${Object.values(by).sort((a,b)=>b.days-a.days).map(x=>`<div class="line"><span>${esc(x.name)}</span>${stat(x.days,'days held')}${stat(x.times,'times earned')}${stat(x.def,'defences')}</div>`).join('')}<details><summary>Reign history</summary>${[...all].reverse().map(r=>`<div class="line"><span>${esc(champNames(r))}<small>${span(r)}, ${r.def||0} defences</small></span>${btn('editReign','Edit',r.id)} ${btn('delReign','Delete',r.id)}</div>`).join('')}</details>`;
+ return `<h4>Longest reign</h4>${line(esc(champNames(top)),stat(daysHeld(top),'days'),stat(top.def||0,'defences'))}<h4>Title statistics</h4>${Object.values(by).sort((a,b)=>b.days-a.days).map(x=>`<div class="line"><span>${esc(x.name)}</span>${stat(x.days,'days held')}${stat(x.times,'times earned')}${stat(x.def,'defences')}</div>`).join('')}<details ${openHist===t?'open':''}><summary>Reign history (newest first)</summary>${[...all].reverse().map(r=>`<div class="line"><span>${esc(champNames(r))}<small>${span(r)}, ${r.def||0} defences</small></span>${r.to?btn('newer','▲',r.id)+' '+btn('older','▼',r.id):''} ${btn('editReign','Edit',r.id)} ${btn('delReign','Delete',r.id)}</div>`).join('')}</details>`;
 }
 const titleList=()=>[...TITLES[B],...Object.keys(S.titles).filter(t=>!BRANDS.some(b=>TITLES[b].includes(t))&&holders(t).length)];
 const names=ids=>ids.map(i=>byId(i)?.name).filter(Boolean).join(' vs ')||'TBD';
@@ -175,7 +205,7 @@ const short=t=>t.replace(/^(PWJ|WWE) | Championship$/g,'');
 // Belt pictures for the built-in titles; titles you add yourself keep the text plate.
 const BELTS={'World Heavyweight':'world','Intercontinental':'intercontinental','United States':'united-states','National':'national','Tag Team':'tag-team'};
 const belt=t=>TITLES[B].includes(t)?`<img class="belt" src="belt-${B.toLowerCase()}-${BELTS[short(t)]}.webp" alt="${esc(t)} belt">`:`<p class="plate">${esc(short(t))}</p>`;
-const since=t=>{const r=openReign(t);return r&&r.from?daysHeld(r)+' days':'reign length unknown'};
+const since=t=>{const r=openReign(t);return r&&(r.from||r.days!=null)?daysHeld(r)+' days':'reign length unknown'};
 
 const person=(w,extra='')=>{const t=held(w);return `<button class="person${t.length?' champ':''}" data-a="profile" data-id="${esc(w.id)}">${av(w)}<span><b>${esc(w.name)}</b><small>${esc([w.ring,w.align,...groupsOf(w).map(g=>g.name),w.left?'Alumni':''].filter(Boolean).join(', '))}</small><span class="pills">${t.map(x=>`<span class="pill gold">${esc(short(x))} champion, ${since(x)}</span>`).join('')||`<span class="pill">${groupsOf(w).some(g=>g.type==='Tag Team')?'Tag division':'Singles division'}</span>`}</span></span>${extra}</button>`};
 const vs=m=>`<div class="vs">${m.who.map(byId).filter(Boolean).map(w=>held(w).length?`<b class="gold">★ ${esc(w.name)}<small>${esc(held(w).map(short).join(', '))} champion</small></b>`:`<b>${esc(w.name)}</b>`).join('<i>vs</i>')||'<b>TBD</b>'}</div>`;
@@ -228,7 +258,7 @@ const views={
   <div class="card"><h3>Titles held and history</h3>${[...mine].reverse().map(r=>line(`${esc(r.t)}<small>${esc(champNames(r))}, ${span(r)}</small>`,stat(daysHeld(r),'days'),stat(r.def||0,'defences'),btn('editReign','Edit',r.id))).join('')||'<p class="empty">No titles yet.</p>'}</div>`},
  Alumni(){return `<h2>${B} alumni</h2><div class="list">${S.roster.filter(w=>w.brand===B&&w.left).map(w=>person(w,stat(esc(w.left.date),'left'))).join('')||'<p class="empty">No alumni. Release a wrestler from their character page.</p>'}</div>`},
  More(){return `<h2>More</h2><div class="list">${[['Groups','Factions and tag teams'],['Alumni','Alumni'],['Rivalries','Rivalries'],['Booking','Match card booking'],['Assistant','Booking assistant'],['Settings','Settings and backup']].map(([k,l])=>btn('tab',l,k,'wide')).join('')}</div>`},
- Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${titleList().map(t=>{const c=holders(t);return `<div class="card ${c.length?'champ':''}">${belt(t)}<h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">${openReign(t).from?`Held for ${daysHeld(openReign(t))} days`:'Date won unknown'}, ${openReign(t).def||0} defences</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''} ${btn('pastReign','Add past reign',t)}</p>${titleStats(t)}</div>`}).join('')}</div>`},
+ Champions(){return `<div class="bar"><h2>${B} champions</h2>${btn('crown','Add other title')}</div><div class="grid">${mitb()}${titleList().map(t=>{const c=holders(t);return `<div class="card ${c.length?'champ':''}">${belt(t)}<h3>${esc(t)}</h3>${c.map(w=>person(w)).join('')||'<p class="empty">Vacant</p>'}${c.length&&openReign(t)?`<p class="gold">${openReign(t).from?`Held for ${daysHeld(openReign(t))} days`:'Date won unknown'}, ${openReign(t).def||0} defences</p>`:''}<p>${btn('crown',c.length?'Change champion':'Set champion',t,'primary')} ${c.length?btn('vacate','Vacate title',t):''} ${btn('pastReign','Add past reign',t)}</p>${division(t)}${titleStats(t)}</div>`}).join('')}</div>`},
  Events(){const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1).getDay(),len=new Date(y,m,0).getDate();
   let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<b>${d}</b>`).join('')+'<span></span>'.repeat(first);
   for(let d=1;d<=len;d++){const date=month+'-'+String(d).padStart(2,'0');cells+=`<div>${d}${E().filter(e=>e.date===date).map(e=>btn('event',esc(e.name),e.id,e.type==='PLE'?'primary':'')).join('')}</div>`}
@@ -447,6 +477,9 @@ render();
 if(recovered)toast('Saved data was damaged. Loaded the last good copy.');
 
 // Correct title statistics. Times earned is the number of reigns, so add or delete reigns to change it.
+function shiftReign(id,step){const r=S.reigns.find(x=>x.id===id);if(!r)return;
+ const ids=history(r.t).filter(x=>x.to).map(x=>x.id),i=ids.indexOf(id),j=i+step;if(j<0||j>=ids.length)return;
+ [ids[i],ids[j]]=[ids[j],ids[i]];(S.order=S.order||{})[r.t]=ids;openHist=r.t;save('Order updated')}
 Object.assign(acts,{
  editReign:id=>{const r=S.reigns.find(x=>x.id===id);if(!r)return;const old=daysHeld(r);
   form('Edit reign: '+esc(champNames(r)),[['days','Days held','number'],['def','Title defences','number']],{days:old,def:r.def||0},o=>{
@@ -454,9 +487,21 @@ Object.assign(acts,{
    if(n===old)return;
    if(r.to)r.days=n;else{r.from=day(-n);delete r.days}})},
  pastReign:t=>{if(!R().length)return toast('Add wrestlers first');
-  form('Add past reign: '+esc(t),[['who','Champion (tick both for a tag title)','people'],['days','Days held (0 if unknown)','number'],['def','Title defences','number']],{days:0,def:0},o=>{
+  form('Add former champion: '+esc(t),[['who','Champion (tick both for a tag title)','people'],['days','Days held (leave 0 if unknown)','number'],['def','Title defences','number']],{days:0,def:0},o=>{
    if(!o.who.length){toast('Pick a champion');return false}
-   S.reigns.unshift({id:uid(),t,who:o.who,names:o.who.map(i=>byId(i)?.name),from:'',to:'earlier',days:Math.max(0,Math.floor(o.days)),def:Math.max(0,Math.floor(o.def))})})}
+   const r={id:uid(),t,who:o.who,names:o.who.map(i=>byId(i)?.name),from:'',to:'earlier',def:Math.max(0,Math.floor(o.def))};
+   if(o.days>0)r.days=Math.floor(o.days);
+   const ids=history(t).filter(x=>x.to).map(x=>x.id);
+   S.reigns.push(r);(S.order=S.order||{})[t]=[...ids,r.id];openHist=t})},
+ newer:id=>shiftReign(id,1),
+ older:id=>shiftReign(id,-1),
+ editDiv:t=>form('Division: '+esc(t),[['who','Who competes for this title?','people']],{who:S.div?.[t]||[]},o=>{(S.div=S.div||{})[t]=o.who}),
+ mitbSet:()=>form(B+' Money in the Bank',[['who','Briefcase holder',R().map(w=>[w.id,w.name])]],{who:S.mitb?.[B]?.who||R()[0]?.id},o=>{if(!o.who){toast('Add wrestlers first');return false}(S.mitb=S.mitb||{})[B]={who:o.who}}),
+ mitbClear:()=>{if(!confirm('Remove the briefcase holder?'))return;delete S.mitb[B];save('Removed')},
+ mitbCash:()=>{const w=byId(S.mitb?.[B]?.who);if(!w)return;
+  form('Cash in: '+esc(w.name),[['t','Title',titleList().filter(t=>!t.includes('Tag'))],['res','Result',['Won','Lost']]],{t:titleList()[0],res:'Won'},o=>{
+   const won=o.res==='Won';if(won)setTitle(o.t,[w.id]);
+   (S.cash=S.cash||[]).push({id:uid(),brand:B,name:w.name,t:o.t,won});delete S.mitb[B]})}
 });
 
 acts.say=v=>{$('#ask input').value=v;$('#ask').requestSubmit()};
