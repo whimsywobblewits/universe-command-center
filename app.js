@@ -17,7 +17,7 @@ const PWJ=[['Abaddon',82,'pwj-abaddon.jpg'],
  ['Ben Shephard',62,'pwj-ben-shephard.jpg'],
  ['Brock Sandstone',72,'pwj-brock-sandstone.jpg'],
  ['Butterfly Buu',80,'pwj-butterfly-buu.jpg'],
- ['Capain Soto',85,'pwj-capain-soto.jpg'],
+ ['Captain Soto',85,'pwj-capain-soto.jpg'],
  ['Corbeau',75,'pwj-corbeau.jpg'],
  ['Disaster',94,'pwj-disaster.jpg'],
  ['Dogface',87,'pwj-dogface.jpg'],
@@ -138,6 +138,50 @@ function unassign(id){
  for(const b in S.div||{})S.div[b]=S.div[b].filter(i=>i!==id);
  for(const b in S.mitb||{})if(S.mitb[b].who===id)delete S.mitb[b];
 }
+// Teams and Raw premium live events, as shown in game.
+// [brand, name, members, roles (T tag, S singles), crowd reaction, months active, announced as]
+const TEAMS=[
+ ['PWJ','The Androids',['Robo-Liddles','Overdrive'],'SS','Boo',7],
+ ['Raw','The Billheads',['Billy Bulphan','Billy Buzzard'],'SS','Cheer',10],
+ ['PWJ','Disaster & Riddles',['Disaster','Riddles'],'TT','Cheer',10],
+ ['PWJ','The Doghouse',['Butterfly Buu','Mister Matrix','Dylan the Dog'],'TTS','Boo',2],
+ ['Raw','Jibanyan & Whisper',['Jibanyan','Whisper'],'TT','Cheer',10],
+ ['PWJ','Lil Percy & Leyton Cox',['Lil Percy','Leyton Cox'],'SS','Boo',8],
+ ['Raw','MC Kenzie & Goldy Bones',['MC Kenzie','Goldy Bones'],'TT','Boo',8,'The Gate Crashers'],
+ ['Raw','Nintendogs',['Belle','Pip','Shadow'],'TTS','Cheer',10],
+ ['PWJ','Nova Rollers',['Nova Riko','Max Impact'],'TT','Cheer',2],
+ ['PWJ','The Pirates',['Plundros','Captain Soto'],'TT','Cheer',6],
+ ['PWJ','The Rust Syndicate',['Ino Nakashi','Phillipe','Corbeau'],'SSS','Cheer',10],
+ ['Raw','Sword & Shield',['Raiden Vachon','Stufful'],'SS','Cheer',10],
+ ['Raw','The Vision',['Bait','Switch','Ronald Wobblewits','Leonardo Lorenzo'],'TTSS','Boo',3,'The Vision'],
+ ['PWJ','The Yakuza',['Renzo Itsuki','Kirino Takeshi','Hiro Miyamoto'],'STT','Boo',6]
+];
+// Universe settings as set in game.
+const GAME=[['Playstyle','Classic Mode'],['Starting month','May'],['Intergender wrestling','Off'],['Automatic rivalries','Off'],['Automatic rivalry actions','0/10'],['Rivalry breaks','Off'],['Tag team formations','Off'],['Tag team breakups','Off'],['Auto-assign managers','Any'],['Alignment changes','Off'],['Injuries','On'],['AI announce cash-in rate','0/10'],['AI mid-match cash-in rate','0/10'],['AI post-match cash-in rate','0/10'],['Universe tutorials','Off'],['Wear and tear','On'],['Wear and tear visuals','On']];
+const PLES=[['Royal Rumble','Indianapolis'],['Elimination Chamber','Toronto'],['WrestleMania 41','Las Vegas'],['Night of Champions',''],['SummerSlam','New Jersey'],['Wrestlepalooza','Indianapolis'],['Bad Blood','Atlanta'],['Survivor Series: WarGames','San Diego']];
+const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+function addTeams(){
+ if(S.teamsv===2)return;
+ const first=!S.teamsv;
+ for(const w of S.roster)if(w.name==='Capain Soto')w.name='Captain Soto';
+ // The game shows him in The Doghouse, so he is on PWJ.
+ for(const w of S.roster)if(w.name==='Mister Matrix'&&w.brand==='FA')w.brand='PWJ';
+ for(const [brand,name,members,roles,crowd,months,announce] of first?TEAMS:TEAMS.slice(12)){
+  const found=members.map(n=>S.roster.find(w=>w.brand===brand&&w.name.toLowerCase()===n.toLowerCase()));
+  const who=found.filter(Boolean).map(w=>w.id);if(who.length<2)continue;
+  const desc=`${announce?'Announced as '+announce+'. ':''}Crowd reaction: ${crowd}. Active for ${months} months.`;
+  const singles=found.filter((w,i)=>w&&roles[i]==='S').map(w=>w.id);
+  const g=S.groups.find(x=>x.brand===brand&&x.name?.toLowerCase()===name.toLowerCase());
+  if(g){g.desc=g.desc||desc;g.singles=g.singles||singles}
+  else S.groups.push({id:'tm-'+slug(name),brand,name,type:members.length>2?'Faction':'Tag Team',who,leader:'',desc,singles});
+ }
+ if(first){
+ const champs=S.groups.find(g=>g.brand==='PWJ'&&g.name==='Nova Rollers');
+ if(champs&&!openReign('PWJ Tag Team Championship'))setTitle('PWJ Tag Team Championship',[...champs.who],'');
+ for(const [name,arena] of PLES)if(!S.events.some(e=>e.brand==='Raw'&&e.name.toLowerCase()===name.toLowerCase()))S.events.push({id:'ple-'+slug(name),brand:'Raw',name,type:'PLE',arena,date:'',m:[]});
+ }
+ S.teamsv=2;
+}
 // Raw title history as shown in game (days held), oldest first; the last entry is the champion.
 const RAWSTATS={
  'WWE World Heavyweight Championship':[[['Chapter 4 God'],197],[['Leonardo Lorenzo'],56]],
@@ -177,7 +221,7 @@ function addStats(brand,data,flag,key){
  }
  S[flag]=1;
 }
-const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();addFA();toTitles();toReigns();addStats('Raw',RAWSTATS,'rawStats','raw26');addStats('PWJ',PWJSTATS,'pwjStats','pwj26');try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();addFA();toTitles();toReigns();addStats('Raw',RAWSTATS,'rawStats','raw26');addStats('PWJ',PWJSTATS,'pwjStats','pwj26');addTeams();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 migrate();
 S.v=SCHEMA;
 let last=JSON.stringify(S),pending=null,timer;
@@ -239,7 +283,7 @@ const BELTS={'World Heavyweight':'world','Intercontinental':'intercontinental','
 const belt=t=>TITLES[B].includes(t)?`<img class="belt" src="belt-${B.toLowerCase()}-${BELTS[short(t)]}.webp" alt="${esc(t)} belt">`:`<p class="plate">${esc(short(t))}</p>`;
 const since=t=>{const r=openReign(t);return r&&(r.from||r.days!=null)?daysHeld(r)+' days':'reign length unknown'};
 
-const person=(w,extra='')=>{const t=held(w);return `<button class="person${t.length?' champ':''}" data-a="profile" data-id="${esc(w.id)}">${av(w)}<span><b>${esc(w.name)}</b><small>${esc([w.ring,w.align,...groupsOf(w).map(g=>g.name),w.left?'Alumni':''].filter(Boolean).join(', '))}</small><span class="pills">${t.map(x=>`<span class="pill gold">${esc(short(x))} champion, ${since(x)}</span>`).join('')||`<span class="pill">${groupsOf(w).some(g=>g.type==='Tag Team')?'Tag division':w.brand==='FA'?'Free agent':'Singles division'}</span>`}</span></span>${extra}</button>`};
+const person=(w,extra='')=>{const t=held(w);return `<button class="person${t.length?' champ':''}" data-a="profile" data-id="${esc(w.id)}">${av(w)}<span><b>${esc(w.name)}</b><small>${esc([w.ring,w.align,...groupsOf(w).map(g=>g.name),w.left?'Alumni':''].filter(Boolean).join(', '))}</small><span class="pills">${t.map(x=>`<span class="pill gold">${esc(short(x))} champion, ${since(x)}</span>`).join('')||`<span class="pill">${groupsOf(w).some(g=>g.type==='Tag Team'&&!g.singles?.includes(w.id))?'Tag division':w.brand==='FA'?'Free agent':'Singles division'}</span>`}</span></span>${extra}</button>`};
 const vs=m=>`<div class="vs">${m.who.map(byId).filter(Boolean).map(w=>held(w).length?`<b class="gold">★ ${esc(w.name)}<small>${esc(held(w).map(short).join(', '))} champion</small></b>`:`<b>${esc(w.name)}</b>`).join('<i>vs</i>')||'<b>TBD</b>'}</div>`;
 let wid='';
 const groupsOf=w=>S.groups.filter(g=>g.who.includes(w.id));
@@ -247,7 +291,7 @@ const defs=list=>list.reduce((n,r)=>n+(r.def||0),0);
 const longest=list=>[...list].sort((a,b)=>daysHeld(b)-daysHeld(a))[0];
 const line=(label,...s)=>`<div class="line"><span>${label}</span>${s.join('')}</div>`;
 let gid='';
-const eventCard=e=>`<div class="card"><h3>${esc(e.name)}</h3><p class="mute">${esc(e.date)}, ${esc(e.type)}, ${esc(e.arena)}</p>${e.m.map(m=>`<p><small>${esc(m.type)}</small></p>${vs(m)}`).join('')}${btn('plan','Plan card',e.id)} ${btn('event','Edit',e.id)} ${btn('delEvent','Delete',e.id)}</div>`;
+const eventCard=e=>`<div class="card"><h3>${esc(e.name)}</h3><p class="mute">${esc([e.date||'No date yet',e.type,e.arena].filter(Boolean).join(', '))}</p>${e.m.map(m=>`<p><small>${esc(m.type)}</small></p>${vs(m)}`).join('')}${btn('plan','Plan card',e.id)} ${btn('event','Edit',e.id)} ${btn('delEvent','Delete',e.id)}</div>`;
 
 function records(){
  const all=S.reigns.filter(r=>titleList().includes(r.t));if(!all.length)return '<h3>Title records</h3><p class="empty">No reigns yet.</p>';
@@ -297,7 +341,7 @@ const views={
  Events(){const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1).getDay(),len=new Date(y,m,0).getDate();
   let cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<b>${d}</b>`).join('')+'<span></span>'.repeat(first);
   for(let d=1;d<=len;d++){const date=month+'-'+String(d).padStart(2,'0');cells+=`<div>${d}${E().filter(e=>e.date===date).map(e=>btn('event',esc(e.name),e.id,e.type==='PLE'?'primary':'')).join('')}</div>`}
-  return `<div class="bar">${btn('prev','Previous month')}<h2>${new Date(y,m-1).toLocaleString('en',{month:'long',year:'numeric'})}</h2>${btn('nextM','Next month')}${btn('event','Add event','','primary')}</div><div class="cal">${cells}</div><div class="grid">${E().filter(e=>e.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date)).map(eventCard).join('')}</div>`},
+  return `<div class="bar">${btn('prev','Previous month')}<h2>${new Date(y,m-1).toLocaleString('en',{month:'long',year:'numeric'})}</h2>${btn('nextM','Next month')}${btn('event','Add event','','primary')}</div><div class="cal">${cells}</div><div class="grid">${E().filter(e=>e.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date)).map(eventCard).join('')}</div>${E().some(e=>!e.date)?`<h2>Events without a date</h2><div class="grid">${E().filter(e=>!e.date).map(eventCard).join('')}</div>`:''}`},
  Rivalries(){return `<div class="bar"><h2>${B} rivalries</h2>${btn('rival','Add rivalry','','primary')}</div><div class="grid">${V().map(r=>`<div class="card"><h3>${esc(names(r.who))}</h3><p class="gold">${esc(r.level)}, ${esc(r.status)}</p><p class="mute">Started ${esc(r.start)}, week ${Math.max(1,Math.floor((Date.parse(day(0))-Date.parse(r.start))/6048e5)+1||1)}</p><p>${esc(r.story)}</p><p class="mute" style="white-space:pre-wrap">${esc(r.moments)}</p><p>Blowoff: ${esc(r.blowoff)||'not set'}</p>${btn('rival','Edit',r.id)} ${btn('delRival','Delete',r.id)}</div>`).join('')||'<p class="empty">No rivalries yet. Tap Add rivalry.</p>'}</div>`},
  Booking(){const L=E(),e=L.find(x=>x.id===card)||L.find(x=>x.date>=day(0))||L[0];if(!e)return btn('event','Create your first event','','primary');card=e.id;
   return `<div class="bar"><select id="card" aria-label="Event">${L.map(x=>`<option value="${esc(x.id)}" ${x.id===card?'selected':''}>${esc(x.date+' '+x.name)}</option>`).join('')}</select>${btn('match','Add match or segment','','primary')}</div>${e.m.map((m,i)=>`<div class="card ${m.title?'for-title':''}" draggable="true" data-i="${i}"><h3>${i+1}. ${esc(m.type)}</h3>${vs(m)}<p class="gold">${esc(m.title)}</p><p class="mute">${esc(m.notes)}</p>${m.win.length?`<p class="won">Winner: ${esc(m.win.map(id=>byId(id)?.name).join(', '))}</p>`:quick(m)+btn('match','Edit',m.id)} ${btn('versus','Versus screen',m.id)} ${btn('up','Move up',i)} ${btn('down','Move down',i)} ${btn('delMatch','Remove',m.id)}</div>`).join('')||'<p>This card is empty.</p>'}`},
@@ -413,7 +457,7 @@ function local(text){
 }
 async function live(key){
  const p=localStorage.getItem('ucc.p'),model=localStorage.getItem('ucc.model');
- const sys='You are a WWE 2K26 Universe Mode booking assistant. Only suggest things the player can do in game. Allowed story beats: matches; Rivalry Actions added before, during or after a match (attacks, run-ins); Self-Promo (including heel or face turn, division change, show switch); Call-Out or Promo Interrupt (pick match type or challenge for a title; champions can accept for the next PLE); Open Challenge (issue or accept); Post-Match Interview (winner: division change, number one contender talk or title challenge; loser interrupts: handshake, brawl or staredown). Do not invent scripted events, dialogue choices or cutscenes such as contract signings, evidence clips or custom swerves. Give numbered steps. Follow what the player says exactly: keep their chosen wrestlers, winners and match types from earlier messages, change only what they ask to change, never swap in random wrestlers, and if something important is unclear ask one short question first. Universe data: '+JSON.stringify({brand:B,roster:R().map(({photo,...w})=>w),events:E(),rivals:V(),champions:Object.fromEntries(titleList().map(t=>[t,holders(t).map(w=>w.name)]))});
+ const sys='You are a WWE 2K26 Universe Mode booking assistant. Only suggest things the player can do in game. Allowed story beats: matches; Rivalry Actions added before, during or after a match (attacks, run-ins); Self-Promo (including heel or face turn, division change, show switch); Call-Out or Promo Interrupt (pick match type or challenge for a title; champions can accept for the next PLE); Open Challenge (issue or accept); Post-Match Interview (winner: division change, number one contender talk or title challenge; loser interrupts: handshake, brawl or staredown). Do not invent scripted events, dialogue choices or cutscenes such as contract signings, evidence clips or custom swerves. Give numbered steps. Follow what the player says exactly: keep their chosen wrestlers, winners and match types from earlier messages, change only what they ask to change, never swap in random wrestlers, and if something important is unclear ask one short question first. Universe data: '+JSON.stringify({gameSettings:Object.fromEntries(GAME),brand:B,roster:R().map(({photo,...w})=>w),events:E(),rivals:V(),champions:Object.fromEntries(titleList().map(t=>[t,holders(t).map(w=>w.name)]))});
  const msgs=S.chat.filter(c=>(c.b||'PWJ')===B).slice(-9).map(c=>({role:c.me?'user':'assistant',content:c.t}));while(msgs[0]?.role!=='user')msgs.shift();
  const [url,headers,body]={
   anthropic:['https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},{model,max_tokens:1000,system:sys,messages:msgs}],
@@ -617,6 +661,8 @@ document.addEventListener('submit',async e=>{
   }
  }catch(err){toast('Could not connect: '+err.message)}
 });
+const priorSettings=views.Settings;
+views.Settings=()=>priorSettings()+`<div class="card"><h2>Game settings</h2>${GAME.map(([k,v])=>line(k,`<b>${v}</b>`)).join('')}</div>`;
 const baseSettings=views.Settings;
 views.Settings=()=>`<div class="card"><h2>Live sync</h2><p id="syncnote" class="mute">${esc(note)}</p>${cfg?`<label>Invite for your brother (keep it private)<input readonly value="${invite()}" style="width:100%"></label><div class="bar">${btn('copyInvite','Copy invite','','primary')}${btn('stopShare','Stop sharing')}</div>`:`<form id="share" class="row"><input name="url" type="url" placeholder="Project URL" aria-label="Project URL"><input name="key" placeholder="Publishable key" aria-label="Publishable key"><input name="invite" placeholder="Or paste an invite to join" aria-label="Invite"><button class="primary">Connect</button></form>`}</div>`+baseSettings();
 render();sync();
