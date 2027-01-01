@@ -430,6 +430,20 @@ const acts={
 function shift(n){const [y,m]=month.split('-').map(Number);month=new Date(y,m-1+n,1).toLocaleDateString('en-CA').slice(0,7);render()}
 
 const HOWTO='In game: Universe, tonight’s show, edit matches, pick the match, Rivalry Actions (turn on Free Mode for more choices).';
+// WWE 2K26 Universe facts used by both the built-in booker and the live AI.
+const KB={
+ actions:'Rivalry Actions are scenes you add before, during or after a match: open tonight’s show, edit the match, then pick Rivalry Actions. You can also turn a match into a promo segment there. If a match has two actions, the game picks one, partly based on rivalry momentum.',
+ free:'Free Mode is a button in the Rivalry Actions menu. Normally you only see actions that fit the feud’s current intensity. Free Mode offers many more.',
+ intensity:'Intensity decides which Rivalry Actions you normally see. Low leans to distractions and disrespect, and Very High (Blood Feud in this app) to attacks and brawls. Free Mode gets you past that limit.'
+};
+function guide(t){
+ if(!/^(what|how (do|does)|where|explain|tell me about|does)\b/.test(t))return '';
+ const a=[];
+ if(/free ?mode/.test(t))a.push(KB.free);
+ if(/intensity/.test(t))a.push(KB.intensity);
+ if(/rivalry actions?/.test(t))a.push(KB.actions);
+ return a.join('\n\n');
+}
 const ARCS={
  Betrayal:(A,C)=>[`Tag Team match with ${A} and ${C} as partners.`,`Add a post-match attack: ${A} attacks ${C}.`,`${C}: Call-Out promo on ${A} and choose the match type.`,`Steel Cage match, ${A} vs ${C}.`],
  'Title chase':(A,C)=>[`${C} beats ${A}, then uses the Post-Match Interview to make a title challenge (or discuss a #1 contender match).`,`${A}: Self-Promo before the next match.`,`${C}: Promo Interrupt on ${A} and challenge for the title.`,`Title match on the next PLE.`],
@@ -448,6 +462,7 @@ function found(t){
 }
 function local(text){
  const t=text.toLowerCase().replace(/’/g,"'"),x=brief();
+ const info=guide(t.trim());if(info)return info;
  if(/start over|reset|new (story|idea|plan)/.test(t)){S.brief[B]={no:[]};if(!found(t).length)return 'Cleared. Who is the next story about?'}
  const k=brief(),names=found(t),before=JSON.stringify(k);
  const key=w=>'\\b(?:'+[w.name.toLowerCase(),...w.name.toLowerCase().split(' ').filter(v=>v.length>2&&!['the','mr','old','man','dog'].includes(v))].join('|')+')';
@@ -474,11 +489,13 @@ function local(text){
  if(k.no.includes('promo'))steps=steps.filter(v=>!/promo|interview|open challenge/i.test(v)||/turn/.test(v));
  const n=k.weeks||steps.length,finish=`${k.match||'Singles'} match, ${A.name} vs ${C.name}${k.goal==='Title chase'?' for the title':''}.${k.win&&byId(k.win)?' Winner: '+byId(k.win).name+'.':''}`;
  const body=steps.slice(0,-1).slice(0,n-1);while(body.length<n-1)body.push(body.length%2?`Tag Team match with ${A.name} and ${C.name} on opposite sides.`:`Singles match for ${A.name} or ${C.name} against someone else, to build momentum.`);
- return `Your plan: ${k.goal==='Turn'?A.name+' turns '+k.dir:k.goal}, ${A.name} vs ${C.name}, ${n} weeks.\n${[...body,finish].map((v,i)=>`Week ${i+1}: ${v}`).join('\n')}\n\nWhat should I change?${k.win?'':' Also, who wins the last match?'}\n${HOWTO}`;
+ const feud=V().find(r=>r.who.includes(A.id)&&r.who.includes(C.id)&&r.status!=='Concluded');
+ const tip=body.some(v=>/attack|run-in/i.test(v))&&feud?.level!=='Blood Feud'?`\nIf an attack isn’t listed${feud?' at '+feud.level+' intensity':''}, turn on Free Mode.`:'';
+ return `Your plan: ${k.goal==='Turn'?A.name+' turns '+k.dir:k.goal}, ${A.name} vs ${C.name}, ${n} weeks.\n${[...body,finish].map((v,i)=>`Week ${i+1}: ${v}`).join('\n')}\n\nWhat should I change?${k.win?'':' Also, who wins the last match?'}${tip}\n${HOWTO}`;
 }
 async function live(key){
  const p=localStorage.getItem('ucc.p'),model=localStorage.getItem('ucc.model');
- const sys='You are a WWE 2K26 Universe Mode booking assistant. Only suggest things the player can do in game. Allowed story beats: matches; Rivalry Actions added before, during or after a match (attacks, run-ins); Self-Promo (including heel or face turn, division change, show switch); Call-Out or Promo Interrupt (pick match type or challenge for a title; champions can accept for the next PLE); Open Challenge (issue or accept); Post-Match Interview (winner: division change, number one contender talk or title challenge; loser interrupts: handshake, brawl or staredown). Do not invent scripted events, dialogue choices or cutscenes such as contract signings, evidence clips or custom swerves. Give numbered steps. Follow what the player says exactly: keep their chosen wrestlers, winners and match types from earlier messages, change only what they ask to change, never swap in random wrestlers, and if something important is unclear ask one short question first. Universe data: '+JSON.stringify({gameSettings:Object.fromEntries(GAME),brand:B,roster:R().map(({photo,...w})=>w),events:E(),rivals:V(),champions:Object.fromEntries(titleList().map(t=>[t,holders(t).map(w=>w.name)]))});
+ const sys='You are a WWE 2K26 Universe Mode booking assistant. Only suggest things the player can do in game. Allowed story beats: matches; Rivalry Actions added before, during or after a match (for example distractions, disrespect, staredowns, attacks, brawls, run-ins); Self-Promo (including heel or face turn, division change, show switch); Call-Out or Promo Interrupt (pick match type or challenge for a title; champions can accept for the next PLE); Open Challenge (issue or accept); Post-Match Interview (winner: division change, number one contender talk or title challenge; loser interrupts: handshake, brawl or staredown). Do not invent scripted events, dialogue choices or cutscenes such as contract signings, evidence clips or custom swerves. Give numbered steps. Follow what the player says exactly: keep their chosen wrestlers, winners and match types from earlier messages, change only what they ask to change, never swap in random wrestlers, and if something important is unclear ask one short question first. How the game works: '+Object.values(KB).join(' ')+' Check the intensity of the rivalry in the Universe data and say when a step may need Free Mode. Rivalries can be one-on-one or tag team. In Superstar Mode the player can change their rivalry action but not the opponents. Start-of-match actions (taunt, cheap shot, play to the crowd) are performed at the opening bell and are separate from booked Rivalry Actions. Automatic rivalries and automatic actions are off in this save, so the player must create and book them. You do not have the full list of action names: never make one up, describe the kind of action and tell the player to pick the closest one in the menu. Universe data: '+JSON.stringify({gameSettings:Object.fromEntries(GAME),brand:B,roster:R().map(({photo,...w})=>w),events:E(),rivals:V(),champions:Object.fromEntries(titleList().map(t=>[t,holders(t).map(w=>w.name)]))});
  const msgs=S.chat.filter(c=>(c.b||'PWJ')===B).slice(-9).map(c=>({role:c.me?'user':'assistant',content:c.t}));while(msgs[0]?.role!=='user')msgs.shift();
  const [url,headers,body]={
   anthropic:['https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},{model,max_tokens:1000,system:sys,messages:msgs}],
@@ -686,4 +703,48 @@ const priorSettings=views.Settings;
 views.Settings=()=>priorSettings()+`<div class="card"><h2>Game settings</h2>${GAME.map(([k,v])=>line(k,`<b>${v}</b>`)).join('')}</div>`;
 const baseSettings=views.Settings;
 views.Settings=()=>`<div class="card"><h2>Live sync</h2><p id="syncnote" class="mute">${esc(note)}</p>${cfg?`<label>Invite for your brother (keep it private)<input readonly value="${invite()}" style="width:100%"></label><div class="bar">${btn('copyInvite','Copy invite','','primary')}${btn('stopShare','Stop sharing')}</div>`:`<form id="share" class="row"><input name="url" type="url" placeholder="Project URL" aria-label="Project URL"><input name="key" placeholder="Publishable key" aria-label="Publishable key"><input name="invite" placeholder="Or paste an invite to join" aria-label="Invite"><button class="primary">Connect</button></form>`}</div>`+baseSettings();
+// ---- Sound effects ----
+// Sounds are synthesised, so no audio files are needed. To use your own clip,
+// put its path here, e.g. bell:'sounds/bell.mp3' (same folder as the app).
+const SFX_FILES={click:'',open:'',close:'',success:'',error:'',bell:''};
+// Each note: [start frequency, end frequency, delay (s), length (s), wave]
+const SFX_NOTES={
+ click:[[700,500,0,.05,'triangle']],
+ open:[[300,760,0,.14,'triangle']],
+ close:[[620,260,0,.12,'triangle']],
+ success:[[523,523,0,.09,'sine'],[784,784,.08,.16,'sine']],
+ error:[[190,150,0,.12,'square'],[150,110,.13,.18,'square']],
+ bell:[0,.22,.44].flatMap(t=>[[880,880,t,.5,'sine'],[2217,2217,t,.3,'sine']])
+};
+const SFX_RANK={click:1,open:2,close:2,success:3,error:4,bell:5};
+let sfxOn=true,audio,nextSfx='';
+try{sfxOn=localStorage.getItem('ucc.sfx')!=='off'}catch{}
+function playSfx(name){
+ if(!sfxOn)return;
+ if(SFX_FILES[name]){const a=new Audio(SFX_FILES[name]);a.volume=.5;a.play().catch(()=>{});return}
+ const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+ audio=audio||new C();audio.resume();
+ for(const [from,to,delay,len,type] of SFX_NOTES[name]){
+  const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;
+  o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(type==='square'?.05:.12,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+len);
+ }
+}
+// One action can trigger several cues (button, menu, message): play only the most important.
+function cue(name){
+ if(!nextSfx)setTimeout(()=>{playSfx(nextSfx);nextSfx=''},30);
+ if(!nextSfx||SFX_RANK[name]>SFX_RANK[nextSfx])nextSfx=name;
+}
+document.addEventListener('click',e=>{if(e.target.closest('button,a,summary'))cue('click')},true);
+// Every pop-up menu, opening and closing.
+new MutationObserver(()=>cue($('#dlg').open?'open':'close')).observe($('#dlg'),{attributes:true,attributeFilter:['open']});
+// Pop-up messages: bell for match results and title changes, buzzer for problems.
+new MutationObserver(()=>{const t=$('#toast').textContent;
+ cue(/not |could not|did not|first|pick |no earlier/i.test(t)?'error':/result recorded|champion|vacated/i.test(t)?'bell':'success');
+}).observe($('#toast'),{childList:true});
+acts.sfx=()=>{sfxOn=!sfxOn;try{localStorage.setItem('ucc.sfx',sfxOn?'on':'off')}catch{}render();cue('success')};
+const soundSettings=views.Settings;
+views.Settings=()=>`<div class="card"><h2>Sound effects</h2><div class="bar">${btn('sfx',sfxOn?'Turn sounds off':'Turn sounds on')}</div></div>`+soundSettings();
+
 render();sync();
