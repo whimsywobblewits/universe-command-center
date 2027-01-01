@@ -129,23 +129,39 @@ const RAWSTATS={
  'WWE United States Championship':[[['Shadow'],141],[['Professor Plague'],70],[['John Testarossa'],40],[['MC Kenzie'],2]],
  'WWE Tag Team Championship':[[['Belle','Pip'],76],[['Goldy Bones','MC Kenzie'],114],[['Raiden Vachon','Stufful'],63]]
 };
-// Runs once. Updates a reign you already entered instead of adding it twice.
-function addRawStats(){
- if(S.rawStats)return;
- for(const [t,list] of Object.entries(RAWSTATS)){
-  const found=list.map(([names,days])=>({days,who:names.map(n=>S.roster.find(w=>w.brand==='Raw'&&w.name.toLowerCase()===n.toLowerCase())?.id)}));
-  if(found.some(x=>x.who.includes(undefined)))continue;
-  const old=S.reigns.filter(r=>r.t===t),set=found.map(({who,days},i)=>{
+// PWJ history, oldest first; the last entry is the champion. A null length means ongoing.
+// A team given as one name is looked up in your factions and teams.
+const PWJSTATS={
+ 'PWJ World Heavyweight Championship':[[['Nova Riko'],62],[['Sapphinyan'],29],[['Liddles'],119],[['Signiton'],20],[['Old Man Pincher'],null]],
+ 'PWJ National Championship':[[['Giovannia Fortuna'],90],[['Kabutron'],null]],
+ 'PWJ United States Championship':[[['Dylan the Dog'],181],[['Dogface'],null]],
+ 'PWJ Intercontinental Championship':[[['Kai Suzuki'],91],[['Overdrive'],119],[['Disaster'],null]],
+ 'PWJ Tag Team Championship':[[['Disaster','Riddles'],62],[['Hiro Miyamoto','Kirino Takeshi'],168],['Nova Rollers',null]]
+};
+// Each import runs once and updates a reign you already entered instead of adding it twice.
+function addStats(brand,data,flag,key){
+ if(S[flag])return;
+ const find=n=>S.roster.find(w=>w.brand===brand&&w.name.toLowerCase()===n.toLowerCase())?.id;
+ for(const [t,list] of Object.entries(data)){
+  const all=list.map(([names,days])=>{const who=typeof names==='string'?S.groups.find(g=>g.name?.toLowerCase()===names.toLowerCase())?.who:names.map(find);return {days,who:who?.length?who:[undefined]}});
+  // A missing current team keeps its earlier champions; any other missing name skips the title.
+  const known=all.filter(x=>!x.who.includes(undefined));
+  const noChamp=known.length===all.length-1&&all.at(-1).who.includes(undefined);
+  if(known.length<all.length&&!noChamp)continue;
+  const old=S.reigns.filter(r=>r.t===t),set=known.map(({who,days},i)=>{
    const at=old.findIndex(r=>r.who.length===who.length&&who.every(id=>r.who.includes(id)));
-   const r=at<0?{id:'raw26-'+t+'-'+i,t,who,names:who.map(id=>S.roster.find(w=>w.id===id).name),from:'',def:0}:old.splice(at,1)[0];
-   r.days=days;r.to=i===found.length-1?null:r.to||'earlier';return r});
-  for(const r of old)r.to=r.to||'earlier';
-  S.reigns=[...S.reigns.filter(r=>r.t!==t),...old,...set];
-  S.titles[t]=found.at(-1).who;
+   const r=at<0?{id:key+'-'+t+'-'+i,t,who,names:who.map(id=>S.roster.find(w=>w.id===id).name),from:'',def:0}:old.splice(at,1)[0];
+   if(days!=null)r.days=days;
+   r.to=!noChamp&&i===known.length-1?null:r.to||'earlier';return r});
+  if(!noChamp)for(const r of old)r.to=r.to||'earlier';
+  const rows=[...old,...set];
+  S.reigns=[...S.reigns.filter(r=>r.t!==t),...rows];
+  (S.order=S.order||{})[t]=rows.filter(r=>r.to).map(r=>r.id);
+  if(!noChamp)S.titles[t]=known.at(-1).who;
  }
- S.rawStats=1;
+ S[flag]=1;
 }
-const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();toTitles();toReigns();addRawStats();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const migrate=()=>{S.groups=S.groups||[];addPWJ();updatePWJ();twoBrands();addRaw();toTitles();toReigns();addStats('Raw',RAWSTATS,'rawStats','raw26');addStats('PWJ',PWJSTATS,'pwjStats','pwj26');try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 migrate();
 S.v=SCHEMA;
 let last=JSON.stringify(S),pending=null,timer;
